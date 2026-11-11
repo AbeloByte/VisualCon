@@ -39,47 +39,57 @@ const CORNER_Y = ((Math.SQRT1_2 * (H - W)) / 2) * COS60;
 const layers: StageLayer[] = [
   {
     id: "network",
-    label: "HTML bytes",
     Art: NetworkArt,
-    title: "What arrived over the wire",
-    about:
-      "The server answers the URL with plain text: tags, attributes and content. Nothing is visible yet. This is the blueprint, still in transit.",
+    label: { code: "HTML bytes", vibe: "Blueprints" },
+    title: { code: "What arrived over the wire", vibe: "The plans arrive" },
+    about: {
+      code: "The server answers the URL with plain text: tags, attributes and content. Nothing is visible yet. This is the blueprint, still in transit.",
+      vibe: "Before anything is built, the plans show up: a stack of instructions describing every room. You can't live in a blueprint.",
+    },
     fact: "1 request · 200 OK",
   },
   {
     id: "dom",
-    label: "DOM",
     Art: DomArt,
-    title: "The page as a tree",
-    about:
-      "The parser reads the bytes top to bottom and builds one node per tag. JavaScript reads and edits this tree; change a node and the page follows.",
+    label: { code: "DOM", vibe: "Frame" },
+    title: { code: "The page as a tree", vibe: "The frame goes up" },
+    about: {
+      code: "The parser reads the bytes top to bottom and builds one node per tag. JavaScript reads and edits this tree; change a node and the page follows.",
+      vibe: "Builders read the plans and raise the frame: one beam per room, each fixed to the one above it. Move a beam and the house changes shape.",
+    },
     fact: "5 nodes",
   },
   {
     id: "cssom",
-    label: "CSSOM",
     Art: CssomArt,
-    title: "Every style rule, parsed",
-    about:
-      "CSS gets its own tree. The browser matches each rule to DOM nodes to decide every element's colour, size and font.",
+    label: { code: "CSSOM", vibe: "Finishes" },
+    title: { code: "Every style rule, parsed", vibe: "Paint and fittings picked" },
+    about: {
+      code: "CSS gets its own tree. The browser matches each rule to DOM nodes to decide every element's colour, size and font.",
+      vibe: "A separate list says how everything should look: wall colours, sign sizes, which room gets the big windows. Each item is matched to a beam.",
+    },
     fact: "3 rules matched",
   },
   {
     id: "layout",
-    label: "Render tree",
     Art: LayoutArt,
-    title: "Boxes, measured",
-    about:
-      "DOM and CSSOM merge into the render tree, minus anything hidden. Layout then measures each box: where it sits and how big it is.",
+    label: { code: "Render tree", vibe: "Floor plan" },
+    title: { code: "Boxes, measured", vibe: "Everything measured" },
+    about: {
+      code: "DOM and CSSOM merge into the render tree, minus anything hidden. Layout then measures each box: where it sits and how big it is.",
+      vibe: "Frame plus finishes, minus anything walled off. Now every room gets its exact size and spot on the plot.",
+    },
     fact: "4 boxes laid out",
   },
   {
     id: "pixels",
-    label: "Pixels",
     Art: PixelsArt,
-    title: "The painted frame",
-    about:
-      "Paint fills each box with colour and text, and the compositor stacks it all into one frame on screen. At 60 fps the browser gets 16.6 ms per frame.",
+    label: { code: "Pixels", vibe: "The view" },
+    title: { code: "The painted frame", vibe: "Doors open" },
+    about: {
+      code: "Paint fills each box with colour and text, and the compositor stacks it all into one frame on screen. At 60 fps the browser gets 16.6 ms per frame.",
+      vibe: "Painters fill in every surface and the house is shown in one go. This is all visitors ever see; nobody sees the frame.",
+    },
     fact: "1 frame · 16.6 ms",
   },
 ];
@@ -92,6 +102,7 @@ function Slab({
   tint = false,
   active = false,
   dim = false,
+  pulse = 0,
   onClick,
 }: {
   inset?: number;
@@ -99,6 +110,7 @@ function Slab({
   tint?: boolean;
   active?: boolean;
   dim?: boolean;
+  pulse?: number; // changes each time a sandbox edit re-runs this layer; 0 = never
   onClick?: () => void;
 }) {
   // Dimmed parts stay opaque (a paper veil, not opacity) so layers behind never show through.
@@ -120,6 +132,16 @@ function Slab({
         <div
           className={`pointer-events-none absolute inset-0 bg-paper transition-opacity duration-300 ${dim ? "opacity-75" : "opacity-0"}`}
         />
+        {/* Re-run flash: keyed on the edit count so every edit restarts it. */}
+        {pulse > 0 && (
+          <motion.div
+            key={pulse}
+            className="pointer-events-none absolute inset-0 rounded-md border-[3px] border-cobalt-bright bg-cobalt-bright/10"
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: 0.9, ease: "easeOut" }}
+          />
+        )}
       </div>
     </>
   );
@@ -166,6 +188,8 @@ export function BrowserStage() {
   const requesting = step.id === "type-url";
   const activeLayerId = useBench((s) => s.activeLayerId);
   const setActiveLayer = useBench((s) => s.setActiveLayer);
+  const lens = useBench((s) => s.lens);
+  const pulse = useBench((s) => s.pulse);
   const gap = exploded && !onScreen ? GAP_EXPLODED : GAP_COLLAPSED;
   const { frameRef, width, scale, fit } = useFitScale();
 
@@ -286,6 +310,7 @@ export function BrowserStage() {
                   <Slab
                     active={id === activeLayerId}
                     dim={activeIndex >= 0 && id !== activeLayerId}
+                    pulse={pulse.layers.includes(id) ? pulse.n : 0}
                     onClick={() => setActiveLayer(id)}
                   >
                     <Art />
@@ -322,7 +347,7 @@ export function BrowserStage() {
                         : "border-ink bg-paper hover:bg-ink hover:text-paper"
                     }`}
                   >
-                    {label}
+                    {label[lens]}
                   </button>
                 </motion.div>
               );
@@ -334,6 +359,7 @@ export function BrowserStage() {
         <AnimatePresence>
           {activeIndex >= 0 && (
             <LayerCard
+              lens={lens}
               key="card"
               beside={cardBeside}
               layer={layers[activeIndex]}

@@ -1,13 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import type { BuildStep } from "@/content/figures";
+import type { BuildStep, Lensed } from "@/content/figures";
 import { PAINT_STEP, useBench } from "@/store/bench";
 
 const pill = "rounded-full border-[1.5px] border-ink px-3 py-1 font-mono text-xs transition-colors";
 
 // Ordered steps that build the figure. Clicking a step runs the bench up (or back) to it.
-export function ActionRail({ steps }: { steps: BuildStep[] }) {
+export function ActionRail({ steps, onScreenCaption }: { steps: BuildStep[]; onScreenCaption: Lensed }) {
+  const lens = useBench((s) => s.lens);
   const buildStep = useBench((s) => s.buildStep);
   const setBuildStep = useBench((s) => s.setBuildStep);
   const exploded = useBench((s) => s.exploded);
@@ -16,8 +17,8 @@ export function ActionRail({ steps }: { steps: BuildStep[] }) {
   const toggleOnScreen = useBench((s) => s.toggleOnScreen);
   const painted = buildStep >= PAINT_STEP;
   const caption = onScreen
-    ? { id: "on-screen", text: "On screen: this one flat frame is all the user ever sees. Every layer behind it did its job and vanished." }
-    : { id: steps[buildStep].id, text: steps[buildStep].caption };
+    ? { id: `on-screen-${lens}`, text: onScreenCaption[lens] }
+    : { id: `${steps[buildStep].id}-${lens}`, text: steps[buildStep].caption[lens] };
 
   return (
     <div className="flex flex-col gap-3">

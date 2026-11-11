@@ -1,6 +1,7 @@
 import type { Figure } from "@/content/figures";
 import { Hud } from "./Hud";
 import { Label } from "./Label";
+import { LensText } from "./LensText";
 
 export function StageHeader({ figure }: { figure: Figure }) {
   return (
@@ -13,7 +14,9 @@ export function StageHeader({ figure }: { figure: Figure }) {
       </div>
 
       <div className="w-full sm:w-auto sm:text-right">
-        <p className="font-mono text-xs text-ink-muted">{figure.hook}</p>
+        <p className="font-mono text-xs text-ink-muted">
+          <LensText text={figure.hook} />
+        </p>
         <Hud steps={figure.steps} totalLayers={5} />
       </div>
     </header>

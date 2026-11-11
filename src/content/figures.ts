@@ -39,21 +39,27 @@ export const benchIndex: FigureSection[] = [
   },
 ];
 
+export const allFigures: FigureRef[] = benchIndex.flatMap((s) => s.figures);
+
+// Copy told twice: "code" uses the real terms, "vibe" tells it as a metaphor (Fig. 01: building a house).
+export type Lensed = { code: string; vibe: string };
+
 // One build step: what the stage shows and what the HUD reads once it has run.
 export type BuildStep = {
   id: string;
-  label: string;
+  label: string; // buttons keep the real term in both lenses
   layers: number; // how many stage layers exist after this step
   nodes: number;
   status: string;
   tone: "idle" | "transit" | "work" | "ok"; // HUD status colour
-  caption: string; // act → react → one-line cause
+  caption: Lensed; // act → react → one-line cause
 };
 
 export type Figure = FigureRef & {
-  hook: string;
+  hook: Lensed;
   steps: BuildStep[]; // the bench opens on the "paint" step, fully built (see store)
-  concept: string; // **double asterisks** mark key terms
+  onScreenCaption: Lensed;
+  concept: Lensed; // **double asterisks** mark key terms
   tryIt: { title: string; code: string };
 };
 
@@ -62,7 +68,10 @@ export const browserChassis: Figure = {
   number: "01",
   title: "The Browser Chassis",
   subtitle: "url in, pixels out",
-  hook: "one URL in, one painted frame out",
+  hook: {
+    code: "one URL in, one painted frame out",
+    vibe: "one address in, one finished house out",
+  },
   steps: [
     {
       id: "clear",
@@ -71,7 +80,10 @@ export const browserChassis: Figure = {
       nodes: 0,
       status: "IDLE",
       tone: "idle",
-      caption: "Bare bench. No bytes, no tree, no pixels. Type a URL to start.",
+      caption: {
+        code: "Bare bench. No bytes, no tree, no pixels. Type a URL to start.",
+        vibe: "Empty plot. No plans, no frame, no house. Give an address to start.",
+      },
     },
     {
       id: "type-url",
@@ -80,7 +92,10 @@ export const browserChassis: Figure = {
       nodes: 0,
       status: "CONNECTING",
       tone: "transit",
-      caption: "URL typed: the browser looks up visualcon.dev and opens a secure connection.",
+      caption: {
+        code: "URL typed: the browser looks up visualcon.dev and opens a secure connection.",
+        vibe: "Address given: the browser looks up where the builder works and rings them.",
+      },
     },
     {
       id: "fetch",
@@ -89,7 +104,10 @@ export const browserChassis: Figure = {
       nodes: 0,
       status: "200 OK",
       tone: "transit",
-      caption: "Fetched: the server sends HTML back as plain text. Still nothing to look at.",
+      caption: {
+        code: "Fetched: the server sends HTML back as plain text. Still nothing to look at.",
+        vibe: "Plans delivered: a stack of instructions. Nothing built yet.",
+      },
     },
     {
       id: "parse",
@@ -98,7 +116,10 @@ export const browserChassis: Figure = {
       nodes: 5,
       status: "PARSING",
       tone: "work",
-      caption: "Parsed: every tag becomes a node in the DOM tree.",
+      caption: {
+        code: "Parsed: every tag becomes a node in the DOM tree.",
+        vibe: "Frame raised: every line of the plans becomes a beam.",
+      },
     },
     {
       id: "css",
@@ -107,7 +128,10 @@ export const browserChassis: Figure = {
       nodes: 5,
       status: "STYLING",
       tone: "work",
-      caption: "CSS attached: rules land in the CSSOM and get matched to nodes.",
+      caption: {
+        code: "CSS attached: rules land in the CSSOM and get matched to nodes.",
+        vibe: "Finishes picked: every colour and size is matched to a beam.",
+      },
     },
     {
       id: "layout",
@@ -116,7 +140,10 @@ export const browserChassis: Figure = {
       nodes: 5,
       status: "LAYOUT",
       tone: "work",
-      caption: "Laid out: DOM + CSSOM merge into the render tree; every box gets a size and spot.",
+      caption: {
+        code: "Laid out: DOM + CSSOM merge into the render tree; every box gets a size and spot.",
+        vibe: "Measured: every room gets its exact size and spot on the plot.",
+      },
     },
     {
       id: "paint",
@@ -125,7 +152,10 @@ export const browserChassis: Figure = {
       nodes: 5,
       status: "PAINTED",
       tone: "ok",
-      caption: "Painted: boxes filled with colour and text, composited into one frame.",
+      caption: {
+        code: "Painted: boxes filled with colour and text, composited into one frame.",
+        vibe: "Painted: every surface filled in. The house is ready to show.",
+      },
     },
     {
       id: "js",
@@ -134,15 +164,29 @@ export const browserChassis: Figure = {
       nodes: 5,
       status: "REPAINTED",
       tone: "ok",
-      caption: "JS ran: it changed the h1 in the DOM, so layout and paint ran again. That's a re-render.",
+      caption: {
+        code: "JS ran: it changed the h1 in the DOM, so layout and paint ran again. That's a re-render.",
+        vibe: "Renovation: a script swapped the sign over the door, so the crew re-measured and repainted.",
+      },
     },
   ],
-  concept:
-    "A browser is a machine that turns a **URL** into pixels. It fetches **HTML** over the network, parses it into the **DOM**, styles it with the **CSSOM**, lays out every box, then **paints** a frame. When **JavaScript** changes the tree, the line runs again. Take it apart to see each layer.",
+  onScreenCaption: {
+    code: "On screen: this one flat frame is all the user ever sees. Every layer behind it did its job and vanished.",
+    vibe: "The view from the street: visitors only see the finished front. Everything behind it did its job.",
+  },
+  concept: {
+    code: "A browser is a machine that turns a **URL** into pixels. It fetches **HTML** over the network, parses it into the **DOM**, styles it with the **CSSOM**, lays out every box, then **paints** a frame. When **JavaScript** changes the tree, the line runs again. Take it apart to see each layer.",
+    vibe: "Think of the browser as a builder. The **URL** is the address, the **HTML** is the plans, the **DOM** is the frame, the **CSSOM** is the paint and finishes, and **paint** is the finished house you see. **JavaScript** is a renovation crew: change the frame and the builders redo the work.",
+  },
   tryIt: {
     title: "Edit the page",
-    code: `<h1>Hello, bench</h1>        <!-- one DOM node -->
-<p style="color: blue">     <!-- CSSOM rule -->
+    code: `<h1>Hello, bench</h1>          <!-- one DOM node -->
+<p style="color: royalblue">  <!-- CSSOM rule -->
   Painted in one frame.</p>`,
   },
+};
+
+// Figures with a working bench. Anything in the index but not here shows a "coming soon" page.
+export const builtFigures: Record<string, Figure> = {
+  [browserChassis.id]: browserChassis,
 };

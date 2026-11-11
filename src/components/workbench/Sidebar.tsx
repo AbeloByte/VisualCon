@@ -1,4 +1,5 @@
-import { benchIndex } from "@/content/figures";
+import Link from "next/link";
+import { benchIndex, builtFigures } from "@/content/figures";
 import { Label } from "./Label";
 import { ThemeSwitch } from "./ThemeSwitch";
 
@@ -11,10 +12,11 @@ function FigureList({ activeId }: { activeId: string }) {
           <ul className="flex flex-col gap-1">
             {section.figures.map((fig) => {
               const active = fig.id === activeId;
+              const built = fig.id in builtFigures;
               return (
                 <li key={fig.id}>
-                  <a
-                    href="#"
+                  <Link
+                    href={`/fig/${fig.id}`}
                     aria-current={active ? "page" : undefined}
                     className={`block rounded-md px-2 py-1.5 transition-colors ${
                       active ? "bg-ink text-paper" : "hover:bg-ink/5"
@@ -22,12 +24,13 @@ function FigureList({ activeId }: { activeId: string }) {
                   >
                     <span className={`block font-mono text-[11px] ${active ? "opacity-70" : "text-ink-muted"}`}>
                       Fig. {fig.number}
+                      {!built && <span className="ml-1.5">· soon</span>}
                     </span>
                     <span className="block text-sm font-medium">{fig.title}</span>
                     <span className={`block font-mono text-[10px] ${active ? "opacity-70" : "text-ink-muted"}`}>
                       {fig.subtitle}
                     </span>
-                  </a>
+                  </Link>
                 </li>
               );
             })}

@@ -6,6 +6,8 @@ import { useBench } from "@/store/bench";
 
 const JS_STEP = 7; // after "Run JS", the script has rewritten the h1
 const useJsRan = () => useBench((s) => s.buildStep >= JS_STEP);
+// Every layer draws from the same source the sandbox edits, so one edit shows up all the way down.
+const usePage = () => useBench((s) => s.page);
 
 // The address bar the request leaves from, before any bytes come back.
 export function UrlBarArt() {
@@ -22,19 +24,20 @@ export function UrlBarArt() {
 }
 
 export function NetworkArt() {
+  const page = usePage();
   const lines = [
     "GET / HTTP/2  →  200 OK",
     "<!doctype html>",
     "<html><head>",
     '<link rel="stylesheet">',
     "</head><body>",
-    "<h1>Hello, bench</h1>",
-    '<p style="color: blue">…',
+    `<h1>${page.heading}</h1>`,
+    `<p style="color: ${page.color}">…`,
   ];
   return (
     <div className="flex h-full flex-col justify-center gap-1 p-4 font-mono text-[10px] text-warning">
-      {lines.map((l) => (
-        <p key={l} className="truncate">
+      {lines.map((l, i) => (
+        <p key={i} className="truncate">
           {l}
         </p>
       ))}
@@ -82,16 +85,18 @@ export function DomArt() {
 }
 
 export function CssomArt() {
+  const page = usePage();
+  // The p rule's swatch is the reader's own colour, so it's an inline style rather than a token.
   const rules = [
-    { sel: "body", decl: "margin: 0", swatch: "bg-ink" },
-    { sel: "h1", decl: "font-size: 32px", swatch: "bg-signal" },
-    { sel: "p", decl: "color: blue", swatch: "bg-cobalt" },
+    { sel: "body", decl: "margin: 0", swatch: "bg-ink", color: undefined },
+    { sel: "h1", decl: "font-size: 32px", swatch: "bg-signal", color: undefined },
+    { sel: "p", decl: `color: ${page.color}`, swatch: "", color: page.color },
   ];
   return (
     <div className="flex h-full flex-col justify-center gap-2 p-4">
       {rules.map((r) => (
         <div key={r.sel} className="flex items-center gap-2 rounded-md border-[1.5px] border-ink px-2 py-1 font-mono text-[10px]">
-          <span className={`size-3 shrink-0 rounded-sm ${r.swatch}`} />
+          <span className={`size-3 shrink-0 rounded-sm ${r.swatch}`} style={{ backgroundColor: r.color }} />
           <span className="font-bold">{r.sel}</span>
           <span className="truncate text-ink-muted">{`{ ${r.decl} }`}</span>
         </div>
@@ -113,6 +118,7 @@ export function LayoutArt() {
 
 export function PixelsArt() {
   const jsRan = useJsRan();
+  const page = usePage();
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1.5 border-b-[1.5px] border-ink px-2 py-1.5">
@@ -124,10 +130,12 @@ export function PixelsArt() {
         </span>
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className={`text-xl font-bold leading-none ${jsRan ? "text-terminal" : ""}`}>
-          {jsRan ? "Hello, JS" : "Hello, bench"}
+        <p className={`truncate text-xl font-bold leading-none ${jsRan ? "text-terminal" : ""}`}>
+          {jsRan ? "Hello, JS" : page.heading}
         </p>
-        <p className="text-xs text-cobalt">Painted in one frame.</p>
+        <p className="truncate text-xs" style={{ color: page.color }}>
+          {page.text}
+        </p>
         <div className="mt-1 h-1.5 w-4/5 rounded-full bg-ink/15" />
         <div className="h-1.5 w-3/5 rounded-full bg-ink/15" />
       </div>

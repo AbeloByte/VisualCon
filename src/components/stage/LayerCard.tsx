@@ -2,13 +2,15 @@
 
 import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
+import type { Lensed } from "@/content/figures";
+import type { Lens } from "@/store/bench";
 
 export type StageLayer = {
   id: string;
-  label: string;
   Art: () => React.ReactNode;
-  title: string;
-  about: string;
+  label: Lensed;
+  title: Lensed;
+  about: Lensed;
   fact: string;
 };
 
@@ -26,7 +28,9 @@ export function LayerCard({
   onClose,
   onStep,
   beside,
+  lens,
 }: {
+  lens: Lens;
   beside: boolean; // float over the stage's left side; otherwise sit below it
   layer: StageLayer;
   index: number;
@@ -48,7 +52,7 @@ export function LayerCard({
     <motion.section
       ref={cardRef}
       role="dialog"
-      aria-label={`${layer.label} layer`}
+      aria-label={`${layer.label[lens]} layer`}
       className={`rounded-md border-[1.5px] border-ink bg-paper p-4 ${
         beside ? "absolute left-4 top-4 w-[314px]" : "relative mt-3 w-full"
       }`}
@@ -62,7 +66,11 @@ export function LayerCard({
           <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
             Layer {index + 1}/{total}
           </p>
-          <p className="font-mono text-sm font-bold uppercase text-cobalt-bright">{layer.label}</p>
+          <p className="font-mono text-sm font-bold uppercase text-cobalt-bright">
+            {layer.label[lens]}
+            {/* Vibe still names the real part, so the metaphor always maps back to the term. */}
+            {lens === "vibe" && <span className="ml-2 font-normal text-ink-muted">= {layer.label.code}</span>}
+          </p>
         </div>
         <button
           ref={closeRef}
@@ -89,8 +97,8 @@ export function LayerCard({
         </div>
       </motion.div>
 
-      <h3 className="mt-3 text-base font-semibold">{layer.title}</h3>
-      <p className="mt-1 text-sm leading-relaxed">{layer.about}</p>
+      <h3 className="mt-3 text-base font-semibold">{layer.title[lens]}</h3>
+      <p className="mt-1 text-sm leading-relaxed">{layer.about[lens]}</p>
       <p className="mt-2 inline-block rounded-full border-[1.5px] border-ink px-2 py-0.5 font-mono text-[10px] uppercase">
         {layer.fact}
       </p>
