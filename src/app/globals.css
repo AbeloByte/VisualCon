@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+/* VisualCon design tokens — technical hardware manual palette */
+:root {
+  --paper: #f5f4ee;
+  --ink: #1a1a1a;
+  --ink-muted: #5c5a54;
+  --slab: #1a1a1a; /* edge thickness of stage parts */
+  --tray: #e4e2d8; /* bench tray under the stage */
+  --cobalt: #1e40af;
+  --cobalt-bright: #2563eb;
+  --signal: #dc2626;
+  --terminal: #16a34a;
+  --warning: #ca8a04;
+}
+
+/* Dark follows the system unless the viewer picked a theme (data-theme on <html>). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121212;
+    --ink: #ededed;
+    --ink-muted: #a8a6a0;
+    --slab: #3a3a38;
+    --tray: #1d1d1c;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #121212;
+  --ink: #ededed;
+  --ink-muted: #a8a6a0;
+  --slab: #3a3a38;
+  --tray: #1d1d1c;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-slab: var(--slab);
+  --color-tray: var(--tray);
+  --color-cobalt: var(--cobalt);
+  --color-cobalt-bright: var(--cobalt-bright);
+  --color-signal: var(--signal);
+  --color-terminal: var(--terminal);
+  --color-warning: var(--warning);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-jetbrains-mono);
+}
+
+/* Code must show the characters people type, not ligature arrows. */
+.font-mono,
+code,
+pre {
+  font-variant-ligatures: none;
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
