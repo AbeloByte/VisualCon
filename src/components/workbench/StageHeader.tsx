@@ -1,4 +1,5 @@
 import type { Figure } from "@/content/figures";
+import { Hud } from "./Hud";
 import { Label } from "./Label";
 
 export function StageHeader({ figure }: { figure: Figure }) {
@@ -13,14 +14,7 @@ export function StageHeader({ figure }: { figure: Figure }) {
 
       <div className="w-full sm:w-auto sm:text-right">
         <p className="font-mono text-xs text-ink-muted">{figure.hook}</p>
-        <dl className="mt-2 flex gap-6 sm:flex-col sm:items-end sm:gap-1.5">
-          {figure.hud.map((r) => (
-            <div key={r.label}>
-              <dt className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">{r.label}</dt>
-              <dd className="font-mono text-2xl font-bold leading-tight">{r.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <Hud steps={figure.steps} totalLayers={5} />
       </div>
     </header>
   );

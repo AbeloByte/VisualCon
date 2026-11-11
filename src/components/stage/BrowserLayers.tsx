@@ -1,4 +1,25 @@
+"use client";
+
+import { useBench } from "@/store/bench";
+
 // Flat artwork for each layer of Fig. 01. The stage tilts these into isometric view.
+
+const JS_STEP = 7; // after "Run JS", the script has rewritten the h1
+const useJsRan = () => useBench((s) => s.buildStep >= JS_STEP);
+
+// The address bar the request leaves from, before any bytes come back.
+export function UrlBarArt() {
+  return (
+    <div className="flex h-full items-center gap-2 px-3 font-mono text-[11px]">
+      <span className="text-ink-muted">https://</span>
+      <span className="font-bold">visualcon.dev</span>
+      <span className="h-3.5 w-[1.5px] bg-ink" />
+      <span className="ml-auto rounded-full border-[1.5px] border-ink bg-warning px-1.5 text-[9px] font-bold text-ink">
+        GET
+      </span>
+    </div>
+  );
+}
 
 export function NetworkArt() {
   const lines = [
@@ -37,19 +58,25 @@ export function DomArt() {
     ["body", "p"],
   ];
   const at = (id: string) => nodes.find((n) => n.id === id)!;
+  const jsRan = useJsRan();
   return (
     <svg viewBox="0 0 260 190" className="h-full w-full" aria-hidden>
       {edges.map(([a, b]) => (
         <line key={a + b} x1={at(a).x} y1={at(a).y} x2={at(b).x} y2={at(b).y} stroke="var(--cobalt)" strokeWidth={2} />
       ))}
-      {nodes.map((n) => (
-        <g key={n.id}>
-          <rect x={n.x - 24} y={n.y - 12} width={48} height={24} rx={6} fill="var(--paper)" stroke="var(--cobalt)" strokeWidth={2} />
-          <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize={11} fontFamily="var(--font-jetbrains-mono)" fill="var(--cobalt)">
-            {n.id}
-          </text>
-        </g>
-      ))}
+      {nodes.map((n) => {
+        // The node JS just edited turns terminal green.
+        const edited = jsRan && n.id === "h1";
+        const ink = edited ? "var(--terminal)" : "var(--cobalt)";
+        return (
+          <g key={n.id}>
+            <rect x={n.x - 24} y={n.y - 12} width={48} height={24} rx={6} fill="var(--paper)" stroke={ink} strokeWidth={edited ? 3 : 2} />
+            <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize={11} fontFamily="var(--font-jetbrains-mono)" fill={ink}>
+              {n.id}
+            </text>
+          </g>
+        );
+      })}
     </svg>
   );
 }
@@ -85,6 +112,7 @@ export function LayoutArt() {
 }
 
 export function PixelsArt() {
+  const jsRan = useJsRan();
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1.5 border-b-[1.5px] border-ink px-2 py-1.5">
@@ -96,7 +124,9 @@ export function PixelsArt() {
         </span>
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="text-xl font-bold leading-none">Hello, bench</p>
+        <p className={`text-xl font-bold leading-none ${jsRan ? "text-terminal" : ""}`}>
+          {jsRan ? "Hello, JS" : "Hello, bench"}
+        </p>
         <p className="text-xs text-cobalt">Painted in one frame.</p>
         <div className="mt-1 h-1.5 w-4/5 rounded-full bg-ink/15" />
         <div className="h-1.5 w-3/5 rounded-full bg-ink/15" />

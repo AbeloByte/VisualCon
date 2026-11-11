@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 /* VisualCon design tokens — technical hardware manual palette */
 :root {
@@ -22,6 +22,7 @@
     --ink-muted: #a8a6a0;
     --slab: #3a3a38;
     --tray: #1d1d1c;
+    --cobalt: #3b82f6; /* brighter so blue ink stays readable on dark paper */
     color-scheme: dark;
   }
 }
@@ -32,6 +33,7 @@
   --ink-muted: #a8a6a0;
   --slab: #3a3a38;
   --tray: #1d1d1c;
+  --cobalt: #3b82f6; /* brighter so blue ink stays readable on dark paper */
   color-scheme: dark;
 }
 

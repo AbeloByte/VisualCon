@@ -16,8 +16,8 @@ export default function Home() {
       <main className="flex min-w-0 flex-col gap-6 p-4 lg:p-8">
         <StageHeader figure={figure} />
 
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[160px_minmax(0,1fr)]">
-          <ActionRail actions={figure.actions} />
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[180px_minmax(0,1fr)]">
+          <ActionRail steps={figure.steps} />
           <BrowserStage />
         </div>
 
