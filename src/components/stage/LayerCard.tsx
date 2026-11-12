@@ -2,21 +2,14 @@
 
 import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
-import type { Lensed } from "@/content/figures";
-import type { Lens } from "@/store/bench";
+import type { Lens } from "@/content/types";
+import { pill } from "@/components/ui/pill";
+import { FACE } from "./iso";
+import type { StageLayer } from "./types";
 
-export type StageLayer = {
-  id: string;
-  Art: () => React.ReactNode;
-  label: Lensed;
-  title: Lensed;
-  about: Lensed;
-  fact: string;
-};
-
-// Layer art is drawn for a 260×190 face; the card shows it flat and a little larger.
-const ART_W = 260;
-const ART_H = 190;
+// Layer art is drawn for a stage face; the card shows it flat and a little larger.
+const ART_W = FACE.width;
+const ART_H = FACE.height;
 const CARD_ART_W = 280;
 const ART_SCALE = CARD_ART_W / ART_W;
 
@@ -104,18 +97,10 @@ export function LayerCard({
       </p>
 
       <footer className="mt-4 flex justify-between">
-        <button
-          type="button"
-          onClick={() => onStep(-1)}
-          className="rounded-full border-[1.5px] border-ink px-3 py-1 font-mono text-xs hover:bg-ink hover:text-paper"
-        >
+        <button type="button" onClick={() => onStep(-1)} className={pill()}>
           ← Down a layer
         </button>
-        <button
-          type="button"
-          onClick={() => onStep(1)}
-          className="rounded-full border-[1.5px] border-ink px-3 py-1 font-mono text-xs hover:bg-ink hover:text-paper"
-        >
+        <button type="button" onClick={() => onStep(1)} className={pill()}>
           Up a layer →
         </button>
       </footer>

@@ -1,64 +1,71 @@
-import { create } from "zustand";
+import { createStore } from "zustand/vanilla";
 
-// Steps before this have nothing painted yet, so there's no picture to put on a screen.
-export const PAINT_STEP = 6;
+// Per-figure stage state. One store is created for each figure the reader opens (see BenchProvider),
+// so moving between figures always starts from that figure's own opening state.
 
-// Vibe tells the lesson as a metaphor (building a house); Code uses the real terms.
-export type Lens = "vibe" | "code";
-
-// The page being built, as written in the Try It Yourself sandbox.
-export type PageSource = { heading: string; text: string; color: string };
-export const DEFAULT_PAGE: PageSource = { heading: "Hello, bench", text: "Painted in one frame.", color: "royalblue" };
-
-// Which stage layers re-run when part of the source changes: text edits rebuild the tree and
-// everything after it; a colour edit only touches the styles and the paint.
-const affected: Record<keyof PageSource, string[]> = {
-  heading: ["network", "dom", "layout", "pixels"],
-  text: ["network", "dom", "layout", "pixels"],
-  color: ["network", "cssom", "pixels"],
+export type BenchConfig = {
+  stepIds: string[]; // the figure's build steps, in order
+  openOnStep: string;
+  screenFromStep?: string; // first step with a painted page; undefined = no "View on screen"
 };
 
-// Visual stage controls. Components subscribe to single fields to avoid re-rendering the bench.
-type BenchState = {
-  page: PageSource;
-  setPage: (page: PageSource) => void;
-  pulse: { layers: string[]; n: number }; // layers to flash after an edit; n restarts the flash
-  resetPage: () => void;
-  lens: Lens;
-  setLens: (lens: Lens) => void;
-  buildStep: number; // index into the figure's steps; the bench opens fully built
-  setBuildStep: (step: number) => void;
+export type BenchState = {
+  stepIds: string[];
+  screenFrom: number; // index of screenFromStep, or -1
+  buildStep: number; // index into stepIds
   exploded: boolean;
-  toggleExploded: () => void;
   onScreen: boolean; // camera swung round to face the finished page, framed as a monitor
+  activeLayerId: string | null; // layer pulled forward into the inspect card
+  pulse: { layers: string[]; n: number }; // layers to flash after an edit; n restarts the flash
+
+  setBuildStep: (step: number) => void;
+  toggleExploded: () => void;
   toggleOnScreen: () => void;
-  activeLayerId: string | null; // layer pulled forward into the 2D inspect card
   setActiveLayer: (id: string | null) => void;
+  flash: (layers: string[]) => void;
 };
 
-export const useBench = create<BenchState>((set) => ({
-  page: DEFAULT_PAGE,
-  setPage: (page) =>
-    set((s) => {
-      const changed = (Object.keys(page) as (keyof PageSource)[]).filter((k) => page[k] !== s.page[k]);
-      if (changed.length === 0) return {};
-      return { page, pulse: { layers: [...new Set(changed.flatMap((k) => affected[k]))], n: s.pulse.n + 1 } };
-    }),
-  pulse: { layers: [], n: 0 },
-  resetPage: () => useBench.getState().setPage(DEFAULT_PAGE),
-  lens: "code",
-  setLens: (lens) => set({ lens }),
-  buildStep: PAINT_STEP,
-  setBuildStep: (buildStep) => set((s) => ({ buildStep, onScreen: s.onScreen && buildStep >= PAINT_STEP })),
-  exploded: false,
-  toggleExploded: () => set((s) => ({ exploded: !s.exploded, onScreen: false })),
-  onScreen: false,
-  toggleOnScreen: () =>
-    set((s) =>
-      s.onScreen || s.buildStep < PAINT_STEP
-        ? { onScreen: false }
-        : { onScreen: true, exploded: false, activeLayerId: null },
-    ),
-  activeLayerId: null,
-  setActiveLayer: (id) => set({ activeLayerId: id }),
-}));
+export type BenchStore = ReturnType<typeof createBenchStore>;
+
+function indexOfStep(stepIds: string[], id: string) {
+  const i = stepIds.indexOf(id);
+  if (i < 0) throw new Error(`Unknown build step "${id}". Known steps: ${stepIds.join(", ")}`);
+  return i;
+}
+
+// Selectors, kept as plain functions so components and tests read state the same way.
+export const canShowOnScreen = (s: Pick<BenchState, "screenFrom" | "buildStep">) =>
+  s.screenFrom >= 0 && s.buildStep >= s.screenFrom;
+
+export const hasReached = (s: Pick<BenchState, "stepIds" | "buildStep">, stepId: string) =>
+  s.buildStep >= indexOfStep(s.stepIds, stepId);
+
+export function createBenchStore({ stepIds, openOnStep, screenFromStep }: BenchConfig) {
+  const screenFrom = screenFromStep ? indexOfStep(stepIds, screenFromStep) : -1;
+
+  return createStore<BenchState>()((set) => ({
+    stepIds,
+    screenFrom,
+    buildStep: indexOfStep(stepIds, openOnStep),
+    exploded: false,
+    onScreen: false,
+    activeLayerId: null,
+    pulse: { layers: [], n: 0 },
+
+    // Rewinding past the painted step takes the page off screen: there's nothing left to show.
+    setBuildStep: (buildStep) =>
+      set((s) => ({ buildStep, onScreen: s.onScreen && canShowOnScreen({ screenFrom, buildStep }) })),
+
+    // Exploded and on-screen are different camera views; choosing one leaves the other.
+    toggleExploded: () => set((s) => ({ exploded: !s.exploded, onScreen: false })),
+
+    toggleOnScreen: () =>
+      set((s) =>
+        s.onScreen || !canShowOnScreen(s) ? { onScreen: false } : { onScreen: true, exploded: false, activeLayerId: null },
+      ),
+
+    setActiveLayer: (activeLayerId) => set({ activeLayerId }),
+
+    flash: (layers) => set((s) => (layers.length ? { pulse: { layers, n: s.pulse.n + 1 } } : {})),
+  }));
+}

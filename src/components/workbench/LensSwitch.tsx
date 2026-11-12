@@ -1,6 +1,7 @@
 "use client";
 
-import { useBench, type Lens } from "@/store/bench";
+import type { Lens } from "@/content/types";
+import { useSettings } from "@/store/settings";
 import { Label } from "./Label";
 
 const options: { id: Lens; hint: string }[] = [
@@ -10,8 +11,8 @@ const options: { id: Lens; hint: string }[] = [
 
 // Vibe = metaphors, Code = real terms. Swaps every label, caption and explanation on the bench.
 export function LensSwitch() {
-  const lens = useBench((s) => s.lens);
-  const setLens = useBench((s) => s.setLens);
+  const lens = useSettings((s) => s.lens);
+  const setLens = useSettings((s) => s.setLens);
 
   return (
     <div>

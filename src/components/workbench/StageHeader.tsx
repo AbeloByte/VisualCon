@@ -1,4 +1,4 @@
-import type { Figure } from "@/content/figures";
+import type { Figure } from "@/content/types";
 import { Hud } from "./Hud";
 import { Label } from "./Label";
 import { LensText } from "./LensText";
@@ -17,7 +17,7 @@ export function StageHeader({ figure }: { figure: Figure }) {
         <p className="font-mono text-xs text-ink-muted">
           <LensText text={figure.hook} />
         </p>
-        <Hud steps={figure.steps} totalLayers={5} />
+        <Hud steps={figure.steps} />
       </div>
     </header>
   );

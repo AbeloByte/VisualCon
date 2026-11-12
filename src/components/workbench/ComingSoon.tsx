@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { FigureRef } from "@/content/figures";
+import type { FigureRef } from "@/content/types";
+import { pill } from "@/components/ui/pill";
 import { Sidebar } from "./Sidebar";
 
 // A figure that's in the index but has no bench yet.
@@ -22,7 +23,7 @@ export function ComingSoon({ figure }: { figure: FigureRef }) {
             </p>
             <Link
               href="/fig/browser"
-              className="mt-5 inline-block rounded-full border-[1.5px] border-ink px-3 py-1 font-mono text-xs transition-colors hover:bg-ink hover:text-paper"
+              className={pill("off", "mt-5 inline-block")}
             >
               Open Fig. 01 · The Browser Chassis
             </Link>

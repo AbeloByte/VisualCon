@@ -1,7 +1,7 @@
 "use client";
 
-import type { BuildStep } from "@/content/figures";
-import { useBench } from "@/store/bench";
+import type { BuildStep } from "@/content/types";
+import { useBench } from "@/store/BenchProvider";
 
 const toneClass: Record<BuildStep["tone"], string> = {
   idle: "text-ink-muted",
@@ -10,14 +10,10 @@ const toneClass: Record<BuildStep["tone"], string> = {
   ok: "text-terminal",
 };
 
-// Live readout: reflects whatever the last build step left on the bench.
-export function Hud({ steps, totalLayers }: { steps: BuildStep[]; totalLayers: number }) {
+// Live readout: the figure's own numbers for the current step, then its status.
+export function Hud({ steps }: { steps: BuildStep[] }) {
   const step = steps[useBench((s) => s.buildStep)];
-  const readings = [
-    { label: "Layers", value: `${step.layers}/${totalLayers}`, tone: "" },
-    { label: "Nodes", value: String(step.nodes), tone: "" },
-    { label: "Status", value: step.status, tone: toneClass[step.tone] },
-  ];
+  const readings = [...step.readout.map((r) => ({ ...r, tone: "" })), { label: "Status", value: step.status, tone: toneClass[step.tone] }];
 
   return (
     <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 sm:flex-col sm:items-end sm:gap-1.5" aria-live="polite">

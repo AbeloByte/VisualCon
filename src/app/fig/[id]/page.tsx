@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { allFigures, builtFigures } from "@/content/figures";
+import { allFigures, findFigureRef } from "@/content/benchIndex";
 import { ComingSoon } from "@/components/workbench/ComingSoon";
 import { Workbench } from "@/components/workbench/Workbench";
+import { getFigureModule } from "@/figures/registry";
 
 // Every figure in the index gets a page at build time; any other id is a 404 (see notFound below).
 export function generateStaticParams() {
@@ -11,8 +12,7 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: PageProps<"/fig/[id]">): Promise<Metadata> {
-  const { id } = await params;
-  const fig = allFigures.find((f) => f.id === id);
+  const fig = findFigureRef((await params).id);
   return fig ? { title: `Fig. ${fig.number} · ${fig.title} — VisualCon` } : {};
 }
 
@@ -29,9 +29,9 @@ export default function FigurePage({ params }: PageProps<"/fig/[id]">) {
 
 async function Figure({ params }: { params: Params }) {
   const { id } = await params;
-  const ref = allFigures.find((f) => f.id === id);
+  const ref = findFigureRef(id);
   if (!ref) notFound();
 
-  const figure = builtFigures[id];
-  return figure ? <Workbench figure={figure} /> : <ComingSoon figure={ref} />;
+  const figureModule = getFigureModule(id);
+  return figureModule ? <Workbench figureModule={figureModule} /> : <ComingSoon figure={ref} />;
 }

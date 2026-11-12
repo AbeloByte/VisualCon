@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { benchIndex, builtFigures } from "@/content/figures";
+import { benchIndex } from "@/content/benchIndex";
+import { isBuilt } from "@/figures/registry";
 import { Label } from "./Label";
 import { ThemeSwitch } from "./ThemeSwitch";
 
@@ -12,7 +13,7 @@ function FigureList({ activeId }: { activeId: string }) {
           <ul className="flex flex-col gap-1">
             {section.figures.map((fig) => {
               const active = fig.id === activeId;
-              const built = fig.id in builtFigures;
+              const built = isBuilt(fig.id);
               return (
                 <li key={fig.id}>
                   <Link

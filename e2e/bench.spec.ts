@@ -1,0 +1,46 @@
+import { expect, test } from "@playwright/test";
+
+// Smoke tests for the teaching loop: build, explode, inspect, edit, navigate.
+
+test("home opens the first figure", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/fig\/browser$/);
+  await expect(page.getByRole("heading", { name: /The Browser Chassis/ })).toBeVisible();
+});
+
+test("building, exploding and inspecting a layer", async ({ page }) => {
+  await page.goto("/fig/browser");
+
+  await page.getByRole("button", { name: "Clear bench" }).click();
+  await expect(page.getByText("IDLE")).toBeVisible();
+
+  await page.getByRole("button", { name: "Parse to DOM" }).click();
+  await expect(page.getByText("2/5")).toBeVisible();
+
+  await page.getByRole("button", { name: "Exploded view" }).click();
+  await page.getByRole("button", { name: "DOM", exact: true }).click();
+  const card = page.getByRole("dialog", { name: "DOM layer" });
+  await expect(card).toBeVisible();
+  await expect(card.getByText("The page as a tree")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+});
+
+test("editing the sandbox re-runs the page", async ({ page }) => {
+  await page.goto("/fig/browser");
+  const editor = page.getByRole("textbox", { name: /Page markup/ });
+
+  await editor.fill('<h1>Hello, bench</h1>\n<p style="color: crimson">\n  Painted in one frame.</p>');
+  await expect(page.getByText(/Colour changed: CSSOM updated/)).toBeVisible();
+
+  await editor.fill("<h1>broken");
+  await expect(page.getByText(/Can't find a complete <h1>/)).toBeVisible();
+});
+
+test("unbuilt figures point back to the first one", async ({ page }) => {
+  await page.goto("/fig/dom");
+  await expect(page.getByText("On the drawing board")).toBeVisible();
+  await page.getByRole("link", { name: /Open Fig. 01/ }).click();
+  await expect(page).toHaveURL(/\/fig\/browser$/);
+});

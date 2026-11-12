@@ -1,19 +1,19 @@
 "use client";
 
-import type { Figure } from "@/content/figures";
-import { useBench } from "@/store/bench";
+import type { Figure } from "@/content/types";
+import { useLens } from "@/store/settings";
 import { Label } from "./Label";
-import { Sandbox } from "./Sandbox";
 
 // Renders **key terms** in bold without pulling in a markdown parser.
-function withBoldTerms(text: string) {
+export function withBoldTerms(text: string) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
   );
 }
 
-export function ConceptPanel({ figure }: { figure: Figure }) {
-  const lens = useBench((s) => s.lens);
+// The figure's mental model beside its sandbox. The sandbox is passed in, since each figure has its own.
+export function ConceptPanel({ figure, sandbox }: { figure: Figure; sandbox: React.ReactNode }) {
+  const lens = useLens();
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div>
@@ -22,7 +22,7 @@ export function ConceptPanel({ figure }: { figure: Figure }) {
       </div>
       <div>
         <Label className="mb-2">Try it yourself · {figure.tryIt.title}</Label>
-        <Sandbox initialCode={figure.tryIt.code} />
+        {sandbox}
       </div>
     </section>
   );

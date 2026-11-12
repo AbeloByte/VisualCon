@@ -1,13 +1,15 @@
 "use client";
 
-import { useBench } from "@/store/bench";
+import { hasReached } from "@/store/bench";
+import { useBench } from "@/store/BenchProvider";
+import { usePageSource } from "./pageStore";
 
 // Flat artwork for each layer of Fig. 01. The stage tilts these into isometric view.
 
-const JS_STEP = 7; // after "Run JS", the script has rewritten the h1
-const useJsRan = () => useBench((s) => s.buildStep >= JS_STEP);
+// After "Run JS", the script has rewritten the h1.
+const useJsRan = () => useBench((s) => hasReached(s, "js"));
 // Every layer draws from the same source the sandbox edits, so one edit shows up all the way down.
-const usePage = () => useBench((s) => s.page);
+const usePage = () => usePageSource((s) => s.page);
 
 // The address bar the request leaves from, before any bytes come back.
 export function UrlBarArt() {
@@ -36,38 +38,38 @@ export function NetworkArt() {
   ];
   return (
     <div className="flex h-full flex-col justify-center gap-1 p-4 font-mono text-[10px] text-warning">
-      {lines.map((l, i) => (
+      {lines.map((line, i) => (
         <p key={i} className="truncate">
-          {l}
+          {line}
         </p>
       ))}
     </div>
   );
 }
 
+const DOM_NODES = [
+  { id: "html", x: 130, y: 30 },
+  { id: "head", x: 70, y: 85 },
+  { id: "body", x: 190, y: 85 },
+  { id: "h1", x: 150, y: 145 },
+  { id: "p", x: 230, y: 145 },
+];
+const DOM_EDGES = [
+  ["html", "head"],
+  ["html", "body"],
+  ["body", "h1"],
+  ["body", "p"],
+];
+const nodeAt = (id: string) => DOM_NODES.find((n) => n.id === id)!;
+
 export function DomArt() {
-  // html → head, body → h1, p
-  const nodes = [
-    { id: "html", x: 130, y: 30 },
-    { id: "head", x: 70, y: 85 },
-    { id: "body", x: 190, y: 85 },
-    { id: "h1", x: 150, y: 145 },
-    { id: "p", x: 230, y: 145 },
-  ];
-  const edges = [
-    ["html", "head"],
-    ["html", "body"],
-    ["body", "h1"],
-    ["body", "p"],
-  ];
-  const at = (id: string) => nodes.find((n) => n.id === id)!;
   const jsRan = useJsRan();
   return (
     <svg viewBox="0 0 260 190" className="h-full w-full" aria-hidden>
-      {edges.map(([a, b]) => (
-        <line key={a + b} x1={at(a).x} y1={at(a).y} x2={at(b).x} y2={at(b).y} stroke="var(--cobalt)" strokeWidth={2} />
+      {DOM_EDGES.map(([a, b]) => (
+        <line key={a + b} x1={nodeAt(a).x} y1={nodeAt(a).y} x2={nodeAt(b).x} y2={nodeAt(b).y} stroke="var(--cobalt)" strokeWidth={2} />
       ))}
-      {nodes.map((n) => {
+      {DOM_NODES.map((n) => {
         // The node JS just edited turns terminal green.
         const edited = jsRan && n.id === "h1";
         const ink = edited ? "var(--terminal)" : "var(--cobalt)";
@@ -125,9 +127,7 @@ export function PixelsArt() {
         <span className="size-2 rounded-full bg-signal" />
         <span className="size-2 rounded-full bg-warning" />
         <span className="size-2 rounded-full bg-terminal" />
-        <span className="ml-2 flex-1 truncate rounded-full border border-ink px-2 font-mono text-[9px]">
-          visualcon.dev
-        </span>
+        <span className="ml-2 flex-1 truncate rounded-full border border-ink px-2 font-mono text-[9px]">visualcon.dev</span>
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <p className={`truncate text-xl font-bold leading-none ${jsRan ? "text-terminal" : ""}`}>
