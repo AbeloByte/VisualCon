@@ -40,7 +40,7 @@ export function CodeSandbox({ initialCode, run, idleHint, note, label }: CodeSan
       <textarea
         value={code}
         onChange={(e) => onChange(e.target.value)}
-        rows={3}
+        rows={Math.max(3, code.split("\n").length)} // grows with the code, so nothing hides behind a scrollbar
         wrap="off"
         spellCheck={false}
         autoCapitalize="off"

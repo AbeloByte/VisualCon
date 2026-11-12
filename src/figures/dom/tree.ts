@@ -7,25 +7,32 @@ export type DomNode =
 export const el = (id: string, tag: string, children: DomNode[] = []): DomNode => ({ id, kind: "element", tag, children });
 export const text = (id: string, value: string): DomNode => ({ id, kind: "text", text: value });
 
-// <html><body><h1>Shopping</h1><ul><li>Milk</li><li>Bread</li></ul></body></html>
-export const shoppingList: DomNode = el("html", "html", [
-  el("body", "body", [
-    el("h1", "h1", [text("t-shopping", "Shopping")]),
-    el("ul", "ul", [el("li-1", "li", [text("t-milk", "Milk")]), el("li-2", "li", [text("t-bread", "Bread")])]),
-  ]),
-]);
+// --- The shopping list page ------------------------------------------------------------------
 
-// The same page after `ul.appendChild(li)` adds a third item.
-export const shoppingListWithEggs: DomNode = el("html", "html", [
-  el("body", "body", [
-    el("h1", "h1", [text("t-shopping", "Shopping")]),
-    el("ul", "ul", [
-      el("li-1", "li", [text("t-milk", "Milk")]),
-      el("li-2", "li", [text("t-bread", "Bread")]),
-      el("li-3", "li", [text("t-eggs", "Eggs")]),
-    ]),
-  ]),
-]);
+export type ListItem = { text: string; closed: boolean }; // closed = its </li> was written
+export const DEFAULT_ITEMS: ListItem[] = [
+  { text: "Milk", closed: true },
+  { text: "Bread", closed: true },
+];
+export const APPENDED_ITEM = "Eggs"; // what ul.appendChild(li) adds
+export const MAX_ITEMS = 4; // what fits on the bench, plus the appended one
+
+export const itemId = (i: number) => `li-${i + 1}`;
+const textId = (i: number) => `t-${i + 1}`;
+export const APPENDED_ID = "li-js";
+
+// <html><body><h1>Shopping</h1><ul><li>…</li>…</ul></body></html>
+// With `append`, JavaScript has added one more <li> to the end of the list.
+export function buildPage(items: ListItem[], { append = false } = {}): DomNode {
+  const lis = items.map((item, i) => el(itemId(i), "li", item.text ? [text(textId(i), item.text)] : []));
+  if (append) lis.push(el(APPENDED_ID, "li", [text("t-js", APPENDED_ITEM)]));
+  return el("html", "html", [el("body", "body", [el("h1", "h1", [text("t-shopping", "Shopping")]), el("ul", "ul", lis)])]);
+}
+
+// Items whose closing tag the parser had to add.
+export const unclosedIds = (items: ListItem[]) => items.flatMap((item, i) => (item.closed ? [] : [itemId(i)]));
+
+// --- Tokens --------------------------------------------------------------------------------
 
 export type Token = { kind: "start" | "end" | "text"; value: string; lineBreakAfter: boolean };
 
@@ -34,23 +41,29 @@ const BREAK_AFTER_START = new Set(["html", "body", "ul"]);
 const BREAK_AFTER_END = new Set(["h1", "li", "ul", "body"]);
 
 // Serialises a tree back into the token stream the tokenizer would have produced.
-// `omitEndTagOf` drops one element's closing tag, to show the parser repairing missing markup.
-export function tokenize(root: DomNode, omitEndTagOf?: string): Token[] {
+// `omitEndTagsOf` drops those elements' closing tags, as written by someone who forgot them.
+export function tokenize(root: DomNode, omitEndTagsOf: string[] = []): Token[] {
   const tokens: Token[] = [];
   function visit(node: DomNode) {
     if (node.kind === "text") {
       tokens.push({ kind: "text", value: node.text, lineBreakAfter: false });
       return;
     }
+    const omitted = omitEndTagsOf.includes(node.id);
     tokens.push({ kind: "start", value: `<${node.tag}>`, lineBreakAfter: BREAK_AFTER_START.has(node.tag) });
     node.children.forEach(visit);
-    if (node.id !== omitEndTagOf) {
+    if (omitted) {
+      // Keep the line break the closing tag would have made.
+      if (BREAK_AFTER_END.has(node.tag) && tokens.length) tokens[tokens.length - 1].lineBreakAfter = true;
+    } else {
       tokens.push({ kind: "end", value: `</${node.tag}>`, lineBreakAfter: BREAK_AFTER_END.has(node.tag) });
     }
   }
   visit(root);
   return tokens;
 }
+
+// --- Layout --------------------------------------------------------------------------------
 
 export type PlacedNode = {
   id: string;
@@ -90,5 +103,6 @@ export function treeStats(nodes: PlacedNode[]) {
     elements: nodes.filter((n) => n.kind === "element").length,
     texts: nodes.filter((n) => n.kind === "text").length,
     levels: Math.max(...nodes.map((n) => n.depth)) + 1,
+    leaves: Math.max(...nodes.map((n) => n.slot)) + 1,
   };
 }

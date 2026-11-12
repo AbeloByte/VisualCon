@@ -1,6 +1,6 @@
 "use client";
 
-import type { BuildStep } from "@/content/types";
+import type { BuildStep, Reading } from "@/content/types";
 import { useBench } from "@/store/BenchProvider";
 
 const toneClass: Record<BuildStep["tone"], string> = {
@@ -10,14 +10,12 @@ const toneClass: Record<BuildStep["tone"], string> = {
   ok: "text-terminal",
 };
 
-// Live readout: the figure's own numbers for the current step, then its status.
-export function Hud({ steps }: { steps: BuildStep[] }) {
-  const step = steps[useBench((s) => s.buildStep)];
-  const readings = [...step.readout.map((r) => ({ ...r, tone: "" })), { label: "Status", value: step.status, tone: toneClass[step.tone] }];
-
+// The readout's look: a figure's numbers, then the status in its tone colour.
+export function Readings({ readout, status, tone }: { readout: Reading[]; status: string; tone: BuildStep["tone"] }) {
+  const rows = [...readout.map((r) => ({ ...r, tone: "" })), { label: "Status", value: status, tone: toneClass[tone] }];
   return (
     <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 sm:flex-col sm:items-end sm:gap-1.5" aria-live="polite">
-      {readings.map((r) => (
+      {rows.map((r) => (
         <div key={r.label}>
           <dt className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">{r.label}</dt>
           <dd className={`font-mono text-2xl font-bold leading-tight transition-colors ${r.tone}`}>{r.value}</dd>
@@ -25,4 +23,10 @@ export function Hud({ steps }: { steps: BuildStep[] }) {
       ))}
     </dl>
   );
+}
+
+// Default live readout: the numbers stored with the current step.
+export function Hud({ steps }: { steps: BuildStep[] }) {
+  const step = steps[useBench((s) => s.buildStep)];
+  return <Readings readout={step.readout} status={step.status} tone={step.tone} />;
 }

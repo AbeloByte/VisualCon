@@ -1,9 +1,10 @@
 import type { Figure } from "@/content/types";
-import { Hud } from "./Hud";
 import { Label } from "./Label";
 import { LensText } from "./LensText";
 
-export function StageHeader({ figure }: { figure: Figure }) {
+// Figure title on the left; hook and live readout on the right. The readout is passed in,
+// since figures whose numbers depend on the reader's edits supply their own.
+export function StageHeader({ figure, readout }: { figure: Figure; readout: React.ReactNode }) {
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div>
@@ -17,7 +18,7 @@ export function StageHeader({ figure }: { figure: Figure }) {
         <p className="font-mono text-xs text-ink-muted">
           <LensText text={figure.hook} />
         </p>
-        <Hud steps={figure.steps} />
+        {readout}
       </div>
     </header>
   );
