@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { project } from "@/lib/isoProjection";
 import { describeNode } from "./describe";
-import { sceneReadout, type DomScene } from "./scene";
+import { sceneReadout, sceneStatus, type DomScene } from "./scene";
 import { parseList } from "./source";
-import { buildPage, DEFAULT_ITEMS, el, layoutTree, text, tokenize, treeStats, unclosedIds } from "./tree";
+import { buildPage, DEFAULT_LIST, el, layoutTree, querySelectorAll, text, tokenize, treeStats, unclosedIds, type ListItem } from "./tree";
 
-const page = buildPage(DEFAULT_ITEMS);
+const page = buildPage(DEFAULT_LIST);
 const byId = (nodes: ReturnType<typeof layoutTree>) => Object.fromEntries(nodes.map((n) => [n.id, n]));
 
 describe("layoutTree", () => {
@@ -17,10 +17,10 @@ describe("layoutTree", () => {
     expect(n["html"].slot).toBe(n["body"].slot);
   });
 
-  it("records each node's depth and parent", () => {
+  it("records each node's depth, parent and attributes", () => {
     const n = byId(layoutTree(page));
     expect(n["html"]).toMatchObject({ depth: 0, parentId: null });
-    expect(n["li-2"]).toMatchObject({ depth: 3, parentId: "ul" });
+    expect(n["li-2"]).toMatchObject({ depth: 3, parentId: "ul", attrs: { class: "done" } });
     expect(n["t-2"]).toMatchObject({ depth: 4, parentId: "li-2", label: "Bread", kind: "text" });
   });
 
@@ -35,7 +35,7 @@ describe("layoutTree", () => {
 
   it("slides the list over when appendChild adds an item", () => {
     const before = byId(layoutTree(page));
-    const after = byId(layoutTree(buildPage(DEFAULT_ITEMS, { append: true })));
+    const after = byId(layoutTree(buildPage(DEFAULT_LIST, { append: true })));
     expect(after["t-js"]).toMatchObject({ slot: 3, label: "Eggs" });
     expect(after["ul"].slot).toBeGreaterThan(before["ul"].slot);
   });
@@ -47,6 +47,12 @@ describe("tokenize", () => {
     expect(tokens).toHaveLength(15);
     expect(tokens.slice(0, 5).map((t) => t.value)).toEqual(["<html>", "<body>", "<h1>", "Shopping", "</h1>"]);
     expect(tokens.at(-1)).toMatchObject({ kind: "end", value: "</html>" });
+  });
+
+  it("keeps attributes inside their start tag token", () => {
+    const values = tokenize(page).map((t) => t.value);
+    expect(values).toContain('<ul id="list">');
+    expect(values).toContain('<li class="done">');
   });
 
   it("can leave out closing tags, keeping the line breaks", () => {
@@ -62,19 +68,22 @@ describe("tokenize", () => {
 });
 
 describe("parseList", () => {
-  it("reads items, trimming whitespace", () => {
-    expect(parseList("<ul>\n  <li> Milk </li>\n  <li>Bread</li>\n</ul>")).toEqual({ ok: true, items: DEFAULT_ITEMS });
+  const plain = (items: ListItem[]) => ({ ok: true, list: { attrs: {}, items } });
+
+  it("reads items and attributes, trimming whitespace", () => {
+    const code = '<ul id="list">\n  <li> Milk </li>\n  <li class="done">Bread</li>\n</ul>';
+    expect(parseList(code)).toEqual({ ok: true, list: DEFAULT_LIST });
   });
 
   it("accepts a missing </li> and marks the item unclosed, like a browser", () => {
     const result = parseList("<ul><li>Milk<li>Bread</li></ul>");
-    expect(result).toEqual({ ok: true, items: [{ text: "Milk", closed: false }, { text: "Bread", closed: true }] });
-    expect(result.ok && unclosedIds(result.items)).toEqual(["li-1"]);
+    expect(result).toEqual(plain([{ text: "Milk", closed: false }, { text: "Bread", closed: true }]));
+    expect(result.ok && unclosedIds(result.list.items)).toEqual(["li-1"]);
   });
 
   it("allows an empty list and empty items", () => {
-    expect(parseList("<ul></ul>")).toEqual({ ok: true, items: [] });
-    expect(parseList("<ul><li></li></ul>")).toEqual({ ok: true, items: [{ text: "", closed: true }] });
+    expect(parseList("<ul></ul>")).toEqual(plain([]));
+    expect(parseList("<ul><li></li></ul>")).toEqual(plain([{ text: "", closed: true }]));
   });
 
   it("explains what's wrong instead of guessing", () => {
@@ -83,6 +92,26 @@ describe("parseList", () => {
     expect(parseList("<ul><li><b>Milk</b></li></ul>")).toMatchObject({ ok: false, error: expect.stringContaining("plain text") });
     expect(parseList("<ul><li>a</li><li>b</li><li>c</li><li>d</li><li>e</li></ul>")).toMatchObject({ ok: false, error: expect.stringContaining("fits 4") });
     expect(parseList("<ul><li>a very long shopping item</li></ul>")).toMatchObject({ ok: false, error: expect.stringContaining("characters") });
+  });
+
+  it('only reads id and class, written as name="value"', () => {
+    expect(parseList('<ul><li style="x">Milk</li></ul>')).toMatchObject({ ok: false, error: expect.stringContaining("id and class") });
+    expect(parseList("<ul><li class=done>Milk</li></ul>")).toMatchObject({ ok: false, error: expect.stringContaining('name="value"') });
+    expect(parseList('<ul id="my list"></ul>')).toMatchObject({ ok: false, error: expect.stringContaining("no spaces") });
+  });
+});
+
+describe("querySelectorAll", () => {
+  it("finds elements by tag, #id and .class in document order", () => {
+    expect(querySelectorAll(page, "li")).toEqual(["li-1", "li-2"]);
+    expect(querySelectorAll(page, "#list")).toEqual(["ul"]);
+    expect(querySelectorAll(page, ".done")).toEqual(["li-2"]);
+    expect(querySelectorAll(page, ".missing")).toEqual([]);
+  });
+
+  it("matches one class out of several", () => {
+    const tree = buildPage({ attrs: {}, items: [{ text: "Tea", closed: true, attrs: { class: "hot done" } }] });
+    expect(querySelectorAll(tree, ".done")).toEqual(["li-1"]);
   });
 });
 
@@ -100,8 +129,19 @@ describe("describeNode", () => {
   it("writes the JavaScript that reaches each node", () => {
     expect(describeNode(page, "html")!.path).toBe("document.documentElement");
     expect(describeNode(page, "ul")!.path).toBe('document.querySelector("ul")');
-    expect(describeNode(page, "li-2")!.path).toBe('document.querySelector("ul").children[1]');
-    expect(describeNode(page, "t-2")!.path).toBe('document.querySelector("ul").children[1].firstChild');
+    expect(describeNode(page, "li-1")!.path).toBe('document.querySelector("ul").children[0]');
+    expect(describeNode(page, "li-2")!.path).toBe('document.querySelector(".done")');
+    expect(describeNode(page, "t-2")!.path).toBe('document.querySelector(".done").firstChild');
+  });
+
+  it("uses an id when the tag isn't unique", () => {
+    const tree = buildPage({ attrs: {}, items: [{ text: "Tea", closed: true, attrs: { id: "tea" } }, { text: "Jam", closed: true }] });
+    expect(describeNode(tree, "li-1")!.path).toBe('document.getElementById("tea")');
+  });
+
+  it("lists an element's attributes", () => {
+    expect(describeNode(page, "ul")!.attributes).toEqual(['id="list"']);
+    expect(describeNode(page, "h1")!.attributes).toEqual([]);
   });
 
   it("tells each node's role in both lenses", () => {
@@ -117,24 +157,40 @@ describe("describeNode", () => {
 });
 
 describe("sceneReadout", () => {
-  const reveal = (r: DomScene["reveal"]): DomScene => ({ sheet: "none", elements: "tree", texts: true, appended: false, reveal: r });
-  const values = (scene: DomScene, items = DEFAULT_ITEMS) => sceneReadout(scene, items).map((r) => r.value);
+  const reveal = (r: DomScene["reveal"]): DomScene => ({
+    sheet: "none",
+    elements: "tree",
+    texts: true,
+    attributes: false,
+    query: false,
+    appended: false,
+    reveal: r,
+  });
+  const all = reveal({ tokens: true, nodes: "all", depth: "all" });
+  const values = (scene: DomScene, items = DEFAULT_LIST.items) => sceneReadout(scene, { ...DEFAULT_LIST, items }).map((r) => r.value);
 
   it("only reveals what the step has worked out", () => {
     expect(values(reveal({ tokens: false, nodes: "none", depth: "none" }))).toEqual(["—", "0", "0"]);
     expect(values(reveal({ tokens: true, nodes: "elements", depth: "elements" }))).toEqual(["15", "6", "4"]);
-    expect(values(reveal({ tokens: true, nodes: "all", depth: "all" }))).toEqual(["15", "9", "5"]);
+    expect(values(all)).toEqual(["15", "9", "5"]);
   });
 
   it("follows the reader's list and the missing tags", () => {
     // <html> <body> <h1> Shopping </h1> <ul> <li> Tea </ul> </body> </html>: 11 tokens, no </li>.
-    const items = [{ text: "Tea", closed: false }];
-    expect(values(reveal({ tokens: true, nodes: "all", depth: "all" }), items)).toEqual(["11", "7", "5"]);
+    expect(values(all, [{ text: "Tea", closed: false }])).toEqual(["11", "7", "5"]);
   });
 
   it("doesn't count appended nodes as tokens: the HTML file didn't change", () => {
-    const scene = { ...reveal({ tokens: true, nodes: "all", depth: "all" }), appended: true };
-    expect(values(scene)).toEqual(["15", "11", "5"]);
+    expect(values({ ...all, appended: true })).toEqual(["15", "11", "5"]);
+  });
+
+  it("reports the query's matches in the status, following the reader's classes", () => {
+    const status = (scene: DomScene, items = DEFAULT_LIST.items) => sceneStatus(scene, { ...DEFAULT_LIST, items }, "TREE BUILT");
+    const queried = { ...all, query: true };
+    expect(status(all)).toBe("TREE BUILT");
+    expect(status(queried)).toBe("1 MATCH");
+    expect(status(queried, DEFAULT_LIST.items.map((item) => ({ ...item, attrs: { class: "done" } })))).toBe("2 MATCHES");
+    expect(status(queried, [{ text: "Tea", closed: true }])).toBe("0 MATCHES");
   });
 });
 

@@ -95,6 +95,23 @@ test("editing the list rebuilds the tree, repairs included", async ({ page }) =>
   await expect(page.getByText(/1 missing <\/li> closed for you/)).toBeVisible();
 });
 
+test("querySelectorAll lights the elements whose class matches", async ({ page }) => {
+  await page.goto("/fig/dom");
+  const status = page.getByText("Status", { exact: true }).locator("xpath=following-sibling::dd");
+
+  await page.getByRole("button", { name: "querySelectorAll()" }).click();
+  await expect(status).toHaveText("1 MATCH");
+  await expect(page.getByText(/→ 1 match/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Inspect <li>" }).nth(1).click();
+  const card = page.getByRole("dialog", { name: "<li> node" });
+  await expect(card.getByText('class="done"')).toBeVisible();
+  await expect(card.getByText('document.querySelector(".done")')).toBeVisible();
+
+  await page.getByRole("textbox", { name: /List markup/ }).fill('<ul id="list">\n  <li class="done">Milk</li>\n  <li class="done">Bread</li>\n</ul>');
+  await expect(status).toHaveText("2 MATCHES");
+});
+
 test("unknown addresses get the bench's own 404 page", async ({ page }) => {
   await page.goto("/fig/not-a-figure");
   await expect(page.getByText("404 · no such figure")).toBeVisible();

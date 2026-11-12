@@ -9,10 +9,10 @@ import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
 import { domTree } from "./content";
 import { describeNode } from "./describe";
-import { useListItems } from "./listStore";
+import { useShoppingList } from "./listStore";
 import { NodeCard } from "./NodeCard";
 import { sceneTree, type DomScene } from "./scene";
-import { buildPage, layoutTree, MAX_ITEMS, tokenize, treeStats, type PlacedNode, type Token } from "./tree";
+import { buildPage, layoutTree, MAX_ITEMS, QUERY, tokenize, treeStats, type PlacedNode, type Token } from "./tree";
 
 // Fig. 02: the DOM as a building. Each generation is a floor; deeper nodes sit on lower floors.
 // Every node is positioned on its own, so it can travel between the sheet, the row and the tree.
@@ -81,12 +81,12 @@ export function DomStage() {
   const scene = domTree.steps[useBench((s) => s.buildStep)].scene;
   const selectedId = useBench((s) => s.activeLayerId);
   const select = useBench((s) => s.setActiveLayer);
-  const items = useListItems((s) => s.items);
+  const list = useShoppingList((s) => s.list);
   const gap = exploded ? GAP.exploded : GAP.collapsed;
 
-  const { loaded, tree, unclosed } = useMemo(() => sceneTree(scene, items), [scene, items]);
+  const { loaded, tree, unclosed, matched } = useMemo(() => sceneTree(scene, list), [scene, list]);
   const current = useMemo(() => layoutTree(tree), [tree]);
-  const everyNode = useMemo(() => layoutTree(buildPage(items, { append: true })), [items]);
+  const everyNode = useMemo(() => layoutTree(buildPage(list, { append: true })), [list]);
   const spots = placeNodes(scene, current, everyNode);
   const tokens = useMemo(() => tokenize(loaded, unclosed), [loaded, unclosed]);
 
@@ -117,7 +117,14 @@ export function DomStage() {
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         <AnimatePresence>
           {selected && (
-            <NodeCard key="card" info={selected} repaired={unclosed.includes(selected.id)} lens={lens} onClose={() => select(null)} />
+            <NodeCard
+              key="card"
+              info={selected}
+              repaired={unclosed.includes(selected.id)}
+              matched={matched.includes(selected.id)}
+              lens={lens}
+              onClose={() => select(null)}
+            />
           )}
         </AnimatePresence>
 
@@ -135,6 +142,7 @@ export function DomStage() {
               ))}
 
               <MarkupSheet tokens={tokens} mode={scene.sheet} at={ROW.depth * gap} />
+              <QueryBanner shown={scene.query} count={matched.length} lens={lens} />
 
               {everyNode
                 .filter((n) => n.parentId)
@@ -163,6 +171,8 @@ export function DomStage() {
                 const spot = spots.get(node.id)!;
                 const at = screenOf(node.id);
                 const isSelected = node.id === selected?.id;
+                const isMatch = matched.includes(node.id);
+                const dimmed = scene.query && !isMatch && node.kind === "element";
                 const name = node.kind === "element" ? `<${node.label}>` : `“${node.label}”`;
                 return (
                   <motion.g
@@ -181,11 +191,16 @@ export function DomStage() {
                       }
                     }}
                     initial={false}
-                    animate={{ x: at.x, y: spot.visible ? at.y : at.y - DROP, opacity: spot.visible ? 1 : 0 }}
+                    animate={{ x: at.x, y: spot.visible ? at.y : at.y - DROP, opacity: !spot.visible ? 0 : dimmed ? 0.4 : 1 }}
                     transition={stageSpring}
                   >
                     {node.kind === "element" ? (
-                      <ElementBlock label={node.label} selected={isSelected} />
+                      <ElementBlock
+                        label={node.label}
+                        selector={scene.attributes ? selectorOf(node.attrs) : ""}
+                        selected={isSelected}
+                        matched={isMatch}
+                      />
                     ) : (
                       <TextChip label={node.label} selected={isSelected} />
                     )}
@@ -290,11 +305,23 @@ function MarkupSheet({ tokens, mode, at }: { tokens: Token[]; mode: DomScene["sh
 
 // --- Node artwork, drawn at the origin; the caller positions it -----------------------------
 
-function ElementBlock({ label, selected }: { label: string; selected: boolean }) {
+// Attributes as the selector that would find them: { id: "list" } → "#list", { class: "a b" } → ".a.b".
+function selectorOf(attrs: PlacedNode["attrs"]) {
+  const classes = (attrs.class ?? "").split(/\s+/).filter(Boolean).map((c) => `.${c}`).join("");
+  return `${attrs.id ? `#${attrs.id}` : ""}${classes}`;
+}
+
+type ElementBlockProps = { label: string; selector: string; selected: boolean; matched: boolean };
+
+function ElementBlock({ label, selector, selected, matched }: ElementBlockProps) {
   const { half: b, height: h } = BLOCK;
   const at = (du: number, dv: number, z: number) => project(du, dv, z);
   const face = { stroke: "var(--ink)", strokeWidth: 1.25, strokeLinejoin: "round" as const };
-  const lid = selected ? { ...face, stroke: "var(--cobalt-bright)", strokeWidth: 2.5 } : face;
+  const lid = selected
+    ? { ...face, stroke: "var(--cobalt-bright)", strokeWidth: 2.5 }
+    : matched
+      ? { ...face, stroke: "var(--terminal)", strokeWidth: 2.5 }
+      : face;
 
   return (
     <g>
@@ -302,9 +329,36 @@ function ElementBlock({ label, selected }: { label: string; selected: boolean })
       <polygon points={toPoints([at(-b, -b, 0), at(-b, b, 0), at(-b, b, h), at(-b, -b, h)])} fill="var(--cobalt)" fillOpacity={0.32} {...face} />
       <polygon points={toPoints([at(-b, b, 0), at(b, b, 0), at(b, b, h), at(-b, b, h)])} fill="var(--cobalt)" fillOpacity={0.16} {...face} />
       <polygon points={toPoints([at(-b, -b, h), at(b, -b, h), at(b, b, h), at(-b, b, h)])} fill={selected ? "var(--tray)" : "var(--paper)"} {...lid} />
-      <text transform={flatOnFloor(at(0, 0, h))} textAnchor="middle" dominantBaseline="central" fontSize={10} fontWeight={700} fontFamily="var(--font-jetbrains-mono)" fill="var(--cobalt)">
+      <motion.text
+        transform={flatOnFloor(at(0, selector ? -5 : 0, h))}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize={10}
+        fontWeight={700}
+        fontFamily="var(--font-jetbrains-mono)"
+        fill="var(--cobalt)"
+      >
         {label}
-      </text>
+      </motion.text>
+      {/* Its id and class, written on the lid the way a selector would ask for them. */}
+      <AnimatePresence>
+        {selector && (
+          <motion.text
+            transform={flatOnFloor(at(0, 8, h))}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={selector.length > 7 ? 6 : 7.5}
+            fontFamily="var(--font-jetbrains-mono)"
+            fill="var(--ink)"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={stageSpring}
+          >
+            {selector}
+          </motion.text>
+        )}
+      </AnimatePresence>
     </g>
   );
 }
@@ -340,5 +394,27 @@ function RepairBadge({ lens }: { lens: Lens }) {
         {lens === "vibe" ? "closed by the host" : "</li> auto-closed"}
       </text>
     </motion.g>
+  );
+}
+
+// The query JavaScript ran, and what it found, pinned to the top of the stage.
+function QueryBanner({ shown, count, lens }: { shown: boolean; count: number; lens: Lens }) {
+  const found = lens === "vibe" ? `${count} stepped forward` : `${count} match${count === 1 ? "" : "es"}`;
+  return (
+    <motion.text
+      x={VIEW.x + PAD}
+      y={VIEW.y + PAD + 6}
+      fontSize={11}
+      fontFamily="var(--font-jetbrains-mono)"
+      fill="var(--ink)"
+      initial={false}
+      animate={{ opacity: shown ? 1 : 0 }}
+      transition={stageSpring}
+      style={{ pointerEvents: "none" }}
+      aria-hidden={!shown}
+    >
+      <tspan fill="var(--cobalt)">document.querySelectorAll(&quot;{QUERY}&quot;)</tspan>
+      <tspan fill="var(--terminal)" fontWeight={700}> → {found}</tspan>
+    </motion.text>
   );
 }

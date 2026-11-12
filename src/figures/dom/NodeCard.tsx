@@ -4,11 +4,12 @@ import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import type { Lens } from "@/content/types";
 import type { NodeInfo } from "./describe";
+import { QUERY } from "./tree";
 
-type NodeCardProps = { info: NodeInfo; repaired: boolean; lens: Lens; onClose: () => void };
+type NodeCardProps = { info: NodeInfo; repaired: boolean; matched: boolean; lens: Lens; onClose: () => void };
 
 // One node of the tree, pulled out and described: who it's related to and how JavaScript reaches it.
-export function NodeCard({ info, repaired, lens, onClose }: NodeCardProps) {
+export function NodeCard({ info, repaired, matched, lens, onClose }: NodeCardProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => closeRef.current?.focus({ preventScroll: true }), [info.id]);
 
@@ -17,6 +18,9 @@ export function NodeCard({ info, repaired, lens, onClose }: NodeCardProps) {
     [lens === "vibe" ? "Children" : "childNodes", info.children.length ? info.children.join(" ") : "none"],
     [lens === "vibe" ? "Generation" : "Depth", lens === "vibe" ? info.depth + 1 : info.depth],
   ];
+  if (info.kind === "element") {
+    rows.push([lens === "vibe" ? "Name tags" : "attributes", info.attributes.length ? info.attributes.join(" ") : "none"]);
+  }
 
   return (
     <motion.section
@@ -61,6 +65,12 @@ export function NodeCard({ info, repaired, lens, onClose }: NodeCardProps) {
       <pre className="mt-1 overflow-x-auto rounded-md border-[1.5px] border-ink p-2 font-mono text-[11px]">
         <code>{info.path}</code>
       </pre>
+
+      {matched && (
+        <p className="mt-3 rounded-md border-[1.5px] border-terminal p-2 font-mono text-[11px] text-terminal">
+          {lens === "vibe" ? "Stepped forward: it's wearing the done shirt." : `Matched by querySelectorAll("${QUERY}").`}
+        </p>
+      )}
 
       {repaired && (
         <p className="mt-3 rounded-md border-[1.5px] border-signal p-2 font-mono text-[11px] text-signal">
