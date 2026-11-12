@@ -25,6 +25,13 @@ test("building, exploding and inspecting a layer", async ({ page }) => {
 
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
+
+  // The bench itself: with a layer out, a click puts it back; otherwise it collapses the stack.
+  await page.getByRole("button", { name: "DOM", exact: true }).click();
+  await page.getByRole("button", { name: "Put the part back into the browser" }).click({ position: { x: 12, y: 12 } });
+  await expect(card).toBeHidden();
+  await page.getByRole("button", { name: "Collapse the browser" }).click({ position: { x: 12, y: 12 } });
+  await expect(page.getByRole("button", { name: "Exploded view" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("editing the sandbox re-runs the page", async ({ page }) => {
@@ -45,8 +52,10 @@ test("the DOM tree figure explodes into its floors", async ({ page }) => {
   const depthLabel = page.getByText("DEPTH 4").locator("..");
   await expect(depthLabel).toHaveCSS("opacity", "0");
 
-  await page.getByRole("button", { name: "Exploded view" }).click();
+  // Clicking the bench spreads the floors, same as the rail's toggle.
+  await page.getByRole("button", { name: "Explode the DOM tree" }).click({ position: { x: 12, y: 12 } }); // empty corner; the middle is a node
   await expect(depthLabel).toHaveCSS("opacity", "1");
+  await expect(page.getByRole("button", { name: "Exploded view" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the DOM build steps drive the tree and readout", async ({ page }) => {
@@ -112,13 +121,72 @@ test("querySelectorAll lights the elements whose class matches", async ({ page }
   await expect(status).toHaveText("2 MATCHES");
 });
 
+test("the box model grows one box at a time, and border-box shrinks the content instead", async ({ page }) => {
+  await page.goto("/fig/box-model");
+  const reading = (label: string) => page.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
+  await expect(reading("Box")).toHaveText("204×134");
+  await expect(reading("Footprint")).toHaveText("252×182");
+
+  await page.getByRole("button", { name: "Content box" }).click();
+  await expect(reading("Box")).toHaveText("160×90");
+
+  await page.getByRole("button", { name: "border-box" }).click();
+  await expect(reading("Box")).toHaveText("160×90");
+  await expect(reading("Content")).toHaveText("116×46");
+  await expect(page.getByRole("img", { name: /content 116×46, box 160×90/ })).toBeVisible();
+
+  // Clicking the model itself explodes and collapses it, in step with the rail's toggle.
+  const padding = page.getByRole("button", { name: "padding 16px" });
+  await page.getByRole("button", { name: "Explode the box model" }).click();
+  await expect(padding).toBeVisible();
+  await expect(page.getByRole("button", { name: "Exploded view" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Collapse the box model" }).click();
+  await expect(page.getByRole("button", { name: "Exploded view" })).toHaveAttribute("aria-pressed", "false");
+});
+
+// Each figure's turntable: a part that swings when the model turns (a label riding a corner).
+const turntables = [
+  { path: "/fig/browser", bench: /(Explode|Collapse) the browser/, marker: { role: "button", name: "Pixels" } },
+  { path: "/fig/dom", bench: /(Explode|Collapse) the DOM tree/, marker: { text: "DEPTH 0" } },
+  { path: "/fig/box-model", bench: /(Explode|Collapse) the box model/, marker: { role: "button", name: "content 160×90" } },
+] as const;
+
+for (const { path, bench: benchName, marker } of turntables) {
+  test(`dragging turns ${path} without counting as a click`, async ({ page }) => {
+    await page.goto(path);
+    const bench = page.getByRole("button", { name: benchName });
+    const toggle = page.getByRole("button", { name: "Exploded view" });
+    const part = "role" in marker ? page.getByRole(marker.role, { name: marker.name, exact: true }) : page.getByText(marker.text);
+    const where = async () => JSON.stringify(await part.boundingBox());
+
+    // Make sure React has hydrated (a click changes state) before the drag, or nothing would be listening.
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    // Scroll and measure only now: the stage sizes itself once it knows its width, and positions are
+    // viewport-relative, so any scroll after this would look like movement.
+    await bench.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1000); // let the explode spring settle so positions are steady
+    const home = await where();
+    const box = (await bench.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 190, box.y + 30, { steps: 8 });
+    await expect.poll(where).not.toBe(home); // turned while held
+    await page.mouse.up();
+
+    await expect(toggle).toHaveAttribute("aria-pressed", "true"); // letting go of a drag isn't a click
+    await expect.poll(where, { timeout: 5000 }).toBe(home); // and it swings back
+  });
+}
+
 test("unknown addresses get the bench's own 404 page", async ({ page }) => {
   await page.goto("/fig/not-a-figure");
   await expect(page.getByText("404 · no such figure")).toBeVisible();
 });
 
 test("unbuilt figures point back to the first one", async ({ page }) => {
-  await page.goto("/fig/box-model");
+  await page.goto("/fig/event-loop");
   await expect(page.getByText("On the drawing board")).toBeVisible();
   await page.getByRole("link", { name: /Open Fig. 01/ }).click();
   await expect(page).toHaveURL(/\/fig\/browser$/);

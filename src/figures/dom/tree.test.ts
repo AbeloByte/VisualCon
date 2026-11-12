@@ -205,4 +205,10 @@ describe("project", () => {
     expect(v.y).toBeGreaterThan(origin.y);
     expect(project(0, 0, 10)).toEqual({ x: 0, y: -10 });
   });
+
+  it("turns the floor for the turntable but keeps heights upright", () => {
+    expect(project(30, -20, 5, 0)).toEqual(project(30, -20, 5));
+    expect(project(30, -20, 0, 25)).not.toEqual(project(30, -20));
+    expect(project(0, 0, 10, 25)).toEqual({ x: 0, y: -10 }); // the centre and the vertical don't move
+  });
 });

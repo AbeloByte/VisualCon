@@ -1,12 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { FACE, ISO_TILT, rightCorner, stageSpring } from "@/components/stage/iso";
+import { BenchSwitch } from "@/components/stage/BenchSwitch";
+import { FACE, ISO_TILT, stageSpring } from "@/components/stage/iso";
 import { LayerCard } from "@/components/stage/LayerCard";
 import { LayerLabels } from "@/components/stage/LayerLabels";
 import { MonitorHousing, monitorFor } from "@/components/stage/MonitorHousing";
 import { Slab } from "@/components/stage/Slab";
 import { useElementWidth } from "@/components/stage/useElementWidth";
+import { useTurntable } from "@/components/stage/useTurntable";
 import { useInspection } from "@/components/stage/useInspection";
 import { placeStage, type StageModel } from "@/lib/stagePlacement";
 import { useBench } from "@/store/BenchProvider";
@@ -20,7 +22,6 @@ const GAP_EXPLODED = 84;
 const DROP = 120; // how far above its slot an unbuilt layer waits
 const TRAY = { inset: -22, z: -18 };
 const WIDE_FRAME = 720; // below this frame width the inspect card drops under the stage
-const CORNER = rightCorner(FACE.width, FACE.height);
 
 // Fig. 01's measured footprint, for fitting it into the frame.
 const MODEL: StageModel = {
@@ -38,7 +39,9 @@ export function BrowserStage() {
   const activeLayerId = useBench((s) => s.activeLayerId);
   const setActiveLayer = useBench((s) => s.setActiveLayer);
   const pulse = useBench((s) => s.pulse);
+  const toggleExploded = useBench((s) => s.toggleExploded);
   const { ref: frameRef, width } = useElementWidth<HTMLDivElement>(MODEL.extent.width);
+  const { turn, handlers: turntable } = useTurntable({ enabled: !onScreen });
 
   const built = step.layers;
   const gap = exploded && !onScreen ? GAP_EXPLODED : GAP_COLLAPSED;
@@ -55,14 +58,24 @@ export function BrowserStage() {
       <div className="relative">
         <div
           ref={frameRef}
-          className="relative overflow-hidden rounded-md"
+          className="relative touch-pan-y overflow-hidden rounded-md" // sideways drags turn the model; vertical ones scroll
           style={{ height: placement.frameHeight }}
-          // Clicking empty bench space puts the inspected layer back.
-          onClick={(e) => e.target === e.currentTarget && setActiveLayer(null)}
+          {...turntable}
         >
-          {/* Stage centre; everything is positioned from this point. */}
+          {/* Empty bench space puts an inspected layer back, otherwise explodes or collapses the stack. */}
+          <BenchSwitch
+            model="browser"
+            exploded={exploded}
+            inspecting={activeIndex >= 0}
+            disabled={onScreen}
+            turnable
+            onToggle={toggleExploded}
+            onPutBack={() => setActiveLayer(null)}
+          />
+
+          {/* Stage centre; everything is positioned from this point. Only the layers themselves take clicks. */}
           <motion.div
-            className="absolute left-0 top-0"
+            className="pointer-events-none absolute left-0 top-0"
             initial={false}
             animate={{ x: placement.x, y: placement.y, scale: placement.scale }}
             transition={stageSpring}
@@ -77,42 +90,46 @@ export function BrowserStage() {
               animate={{ rotateX: onScreen ? 0 : ISO_TILT.x, rotateZ: onScreen ? 0 : ISO_TILT.z }}
               transition={{ ...stageSpring, duration: 0.9 }}
             >
-              <div
-                className={`absolute transition-opacity duration-300 ${onScreen ? "opacity-0" : ""}`}
-                style={{ inset: TRAY.inset, transform: `translateZ(${TRAY.z}px)`, transformStyle: "preserve-3d" }}
-              >
-                <Slab tint dim={activeIndex >= 0} />
-              </div>
-
-              <UrlRequest sending={step.id === "type-url"} drop={DROP} />
-
-              {layers.map(({ id, Art }, i) => (
-                <motion.div
-                  key={id}
-                  className={`absolute inset-0 ${i < built && !onScreen ? "" : "pointer-events-none"}`}
-                  style={{ transformStyle: "preserve-3d" }}
-                  initial={false}
-                  // Unbuilt layers wait above the stack, invisible, and drop into place when their step runs.
-                  animate={{ z: i * gap + (i < built ? 0 : DROP), opacity: i < built ? 1 : 0 }}
-                  transition={{ ...stageSpring, delay: staggerDelay(i) }}
+              {/* Turntable: an extra turn in the floor's own plane, on top of the isometric camera. */}
+              <motion.div className="absolute inset-0" style={{ rotateZ: turn, transformStyle: "preserve-3d" }}>
+                <div
+                  className={`absolute transition-opacity duration-300 ${onScreen ? "opacity-0" : ""}`}
+                  style={{ inset: TRAY.inset, transform: `translateZ(${TRAY.z}px)`, transformStyle: "preserve-3d" }}
                 >
-                  <Slab
-                    active={id === activeLayerId}
-                    dim={activeIndex >= 0 && id !== activeLayerId}
-                    pulse={pulse.layers.includes(id) ? pulse.n : 0}
-                    onClick={() => setActiveLayer(id)}
+                  <Slab tint dim={activeIndex >= 0} />
+                </div>
+
+                <UrlRequest sending={step.id === "type-url"} drop={DROP} />
+
+                {layers.map(({ id, Art }, i) => (
+                  <motion.div
+                    key={id}
+                    className={`absolute inset-0 ${i < built && !onScreen ? "pointer-events-auto" : "pointer-events-none"}`}
+                    style={{ transformStyle: "preserve-3d" }}
+                    initial={false}
+                    // Unbuilt layers wait above the stack, invisible, and drop into place when their step runs.
+                    animate={{ z: i * gap + (i < built ? 0 : DROP), opacity: i < built ? 1 : 0 }}
+                    transition={{ ...stageSpring, delay: staggerDelay(i) }}
                   >
-                    <Art />
-                  </Slab>
-                </motion.div>
-              ))}
+                    <Slab
+                      active={id === activeLayerId}
+                      dim={activeIndex >= 0 && id !== activeLayerId}
+                      pulse={pulse.layers.includes(id) ? pulse.n : 0}
+                      onClick={() => setActiveLayer(id)}
+                    >
+                      <Art />
+                    </Slab>
+                  </motion.div>
+                ))}
+              </motion.div>
             </motion.div>
 
             <LayerLabels
               layers={layers}
-              built={built}
+              isBuilt={(i) => i < built}
               gap={gap}
-              corner={CORNER}
+              face={FACE}
+              turn={turn}
               showAll={exploded}
               hidden={onScreen}
               activeId={activeLayerId}
