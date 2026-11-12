@@ -10,4 +10,5 @@ export const loopFigure: FigureModule = {
   Sandbox: LoopSandbox,
   Readout: LoopReadout, // follows the reader's own program too, not just the rail
   guided: true,
+  noReadout: true, // the queues hold visible tiles and the program panel has the console
 };

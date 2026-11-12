@@ -4,9 +4,14 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Lens, StoryStep } from "@/content/types";
 import { pill } from "@/components/ui/pill";
+import { StepNumber } from "@/components/ui/StepNumber";
 import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
 import { ViewToggles } from "./ActionRail";
+
+// Fired by the lesson's last button: a figure's sandbox listens for it and opens. (Progress through the
+// lesson shows in the sidebar, so this panel keeps to the text and the buttons.)
+export const TRY_IT_EVENT = "visualcon-try-it";
 
 // A guided lesson, told one short text at a time beside the stage. The stage shows whatever the current
 // text talks about; the learner moves on when they're ready. Questions stop the story until answered.
@@ -48,31 +53,33 @@ function StoryText({ text }: { text: string }) {
   });
 }
 
-// The chapters, in order, each with the index of its first step.
-function partsOf(steps: StoryStep[]) {
-  return steps.reduce<{ name: string; start: number }[]>(
-    (parts, s, i) => (parts.at(-1)?.name === s.part ? parts : [...parts, { name: s.part, start: i }]),
-    [],
-  );
-}
-
-function Chapters({ steps, index, go }: { steps: StoryStep[]; index: number; go: (i: number) => void }) {
-  const current = steps[index].part;
+// Every step as a numbered pill, so the whole lesson is visible at a glance and any step is one click away.
+// Steps after an unanswered question stay locked: the lesson asks before it tells.
+function StepPills({ steps, index, go, lockedFrom }: { steps: StoryStep[]; index: number; go: (i: number) => void; lockedFrom: number }) {
   return (
-    <nav aria-label="Chapters" className="flex flex-wrap gap-x-3 gap-y-1">
-      {partsOf(steps).map(({ name, start }) => (
-        <button
-          key={name}
-          type="button"
-          aria-current={name === current ? "step" : undefined}
-          onClick={() => go(start)}
-          className={`font-mono text-[10px] uppercase tracking-widest transition-colors ${
-            name === current ? "text-ink underline decoration-[1.5px] underline-offset-4" : "text-ink-muted hover:text-ink"
-          }`}
-        >
-          {name}
-        </button>
-      ))}
+    <nav aria-label="Lesson steps">
+      <ol className="flex flex-wrap gap-2">
+        {steps.map((s, i) => {
+          const locked = i > lockedFrom;
+          const state = locked ? "disabled" : i === index ? "on" : i < index ? "done" : "off";
+          return (
+            <li key={s.id}>
+              <button
+                type="button"
+                aria-current={i === index ? "step" : undefined}
+                aria-label={`Step ${i + 1}: ${s.label}${locked ? " (answer the check first)" : ""}`}
+                title={s.label}
+                disabled={locked}
+                onClick={() => go(i)}
+                className={pill(state, "inline-flex items-center pl-1.5")}
+              >
+                <StepNumber n={i + 1} />
+                {s.short ?? s.label}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </nav>
   );
 }
@@ -112,31 +119,21 @@ export function StoryPanel({ steps }: { steps: StoryStep[] }) {
   const step = steps[index];
   const last = index === steps.length - 1;
   const waiting = !!step.ask && !answers[step.id];
+  const firstOpenAsk = steps.findIndex((s) => s.ask && !answers[s.id]);
+  const lockedFrom = firstOpenAsk === -1 ? steps.length : firstOpenAsk;
 
+  // The end of the lesson hands over to the reader: bring their sandbox into view and ask it to open.
   const toSandbox = () => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("try-it")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    document.getElementById("try-it")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    window.dispatchEvent(new Event(TRY_IT_EVENT));
   };
 
   return (
     <section aria-label="Lesson" className="flex flex-col gap-3">
-      <Chapters steps={steps} index={index} go={go} />
+      <StepPills steps={steps} index={index} go={go} lockedFrom={lockedFrom} />
 
       <div className="rounded-md border-[1.5px] border-ink bg-paper p-4">
-        <div className="mb-3 flex items-center gap-2" aria-hidden>
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
-            <motion.div
-              className="h-full origin-left rounded-full bg-cobalt-bright"
-              initial={false}
-              animate={{ scaleX: (index + 1) / steps.length }}
-              transition={{ type: "spring", bounce: 0, duration: 0.5 }}
-            />
-          </div>
-          <span className="font-mono text-[10px] text-ink-muted">
-            {index + 1}/{steps.length}
-          </span>
-        </div>
-
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={`${step.id}-${lens}`}
@@ -166,14 +163,9 @@ export function StoryPanel({ steps }: { steps: StoryStep[] }) {
             disabled={waiting}
             className={`ml-auto ${pill(waiting ? "disabled" : "on", "hover:border-cobalt hover:bg-cobalt")}`}
           >
-            {waiting ? "Pick an answer" : last ? "Your turn ↓" : "Continue ▸"}
+            {waiting ? "Pick an answer" : last ? "Your turn ✎" : "Continue ▸"}
           </button>
         </div>
-        {!last && (
-          <p className="mt-3 border-t-[1.5px] border-ink/10 pt-2 font-mono text-[11px] text-ink-muted">
-            Next: {steps[index + 1].label}
-          </p>
-        )}
       </div>
 
       <ul className="flex flex-wrap gap-2">

@@ -36,7 +36,7 @@ export function TrackPanel({ id, title, count, children }: { id: string; title: 
   const collapsed = useSyncExternalStore(subscribe, () => readCollapsed(id), () => false);
 
   return (
-    <div className="group/track min-w-0 lg:mt-6" data-collapsed={collapsed}>
+    <div className="group/track min-w-0 max-lg:order-5 max-lg:flex-1 lg:mt-6" data-collapsed={collapsed}>
       <button
         type="button"
         onClick={() => setCollapsed(id, !collapsed)}

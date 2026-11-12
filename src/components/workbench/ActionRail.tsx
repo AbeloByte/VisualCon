@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import type { BuildStep, Lensed } from "@/content/types";
 import { pill } from "@/components/ui/pill";
+import { StepNumber } from "@/components/ui/StepNumber";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { canShowOnScreen } from "@/store/bench";
 import { useBench } from "@/store/BenchProvider";
@@ -23,7 +24,7 @@ export function ActionRail({ steps, onScreenCaption }: ActionRailProps) {
   );
 }
 
-// Clicking a step runs the bench up (or back) to it. Steps already run carry a tick.
+// Clicking a step runs the bench up (or back) to it. Each carries its number; steps already run go quiet.
 function StepButtons({ steps }: { steps: BuildStep[] }) {
   const buildStep = useBench((s) => s.buildStep);
   const setBuildStep = useBench((s) => s.setBuildStep);
@@ -32,8 +33,8 @@ function StepButtons({ steps }: { steps: BuildStep[] }) {
     const state = i === buildStep ? "on" : i < buildStep && i > 0 ? "done" : "off";
     return (
       <li key={step.id}>
-        <button type="button" aria-pressed={i === buildStep} onClick={() => setBuildStep(i)} className={pill(state)}>
-          {state === "done" && <span aria-hidden>✓ </span>}
+        <button type="button" aria-pressed={i === buildStep} onClick={() => setBuildStep(i)} className={pill(state, "inline-flex items-center pl-1.5")}>
+          <StepNumber n={i + 1} />
           {step.label}
         </button>
       </li>

@@ -14,7 +14,7 @@ import { Sidebar } from "./Sidebar";
 // On a phone the machine sits between the introduction and the lesson, so it's on screen from the start.
 // Knows nothing about any particular figure; everything figure-specific comes in through `figureModule`.
 export function Workbench({ figureModule }: { figureModule: FigureModule }) {
-  const { content: figure, Stage, Sandbox, Readout = Hud, guided = false } = figureModule;
+  const { content: figure, Stage, Sandbox, Readout = Hud, guided = false, noReadout = false } = figureModule;
   const config = { stepIds: figure.steps.map((s) => s.id), openOnStep: figure.openOnStep, screenFromStep: figure.screenFromStep };
 
   return (
@@ -25,7 +25,7 @@ export function Workbench({ figureModule }: { figureModule: FigureModule }) {
         <Sidebar activeId={figure.id} progress={<LessonProgress total={figure.steps.length} />} />
         {/* The lesson gets a fixed reading width; the machine takes everything else. The last row takes any
             spare height, so the tall machine beside the lesson never opens gaps between its parts. */}
-        <main className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-x-8 gap-y-8 p-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:p-8 xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+        <main className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-x-8 gap-y-8 p-4 pb-24 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:p-8 xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
           <div className="lg:col-start-1">
             <FigureIntro figure={figure} />
           </div>
@@ -38,7 +38,7 @@ export function Workbench({ figureModule }: { figureModule: FigureModule }) {
               <div className="lg:flex lg:flex-1 lg:flex-col lg:justify-center">
                 <Stage />
               </div>
-              <Readout steps={figure.steps} />
+              {!noReadout && <Readout steps={figure.steps} />}
             </div>
           </div>
 
@@ -50,9 +50,13 @@ export function Workbench({ figureModule }: { figureModule: FigureModule }) {
             )}
           </div>
 
-          <div className="min-w-0 border-t-[1.5px] border-ink/20 pt-6 lg:col-start-1">
-            <ConceptPanel figure={figure} sandbox={<Sandbox initialCode={figure.tryIt.code} />} />
-          </div>
+          {/* A lesson ends on its own summary and keeps its sandbox by the machine, so only figures
+              still built from step buttons get the idea-in-brief and sandbox after them. */}
+          {!guided && (
+            <div className="min-w-0 border-t-[1.5px] border-ink/20 pt-6 lg:col-start-1">
+              <ConceptPanel figure={figure} sandbox={<Sandbox initialCode={figure.tryIt.code} />} />
+            </div>
+          )}
         </main>
       </BenchProvider>
     </div>

@@ -9,4 +9,6 @@ export type FigureModule = {
   Readout?: ComponentType<{ steps: BuildStep[] }>; // live numbers, if they depend on more than the step
   // Told as a guided lesson: its steps are StorySteps, and the story panel replaces the action rail.
   guided?: boolean;
+  // The machine shows everything the readings strip would, so leave the strip out.
+  noReadout?: boolean;
 };
