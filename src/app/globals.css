@@ -1,5 +1,8 @@
 ﻿@import "tailwindcss";
 
+/* folded: — the bench index is folded into a slim rail (data-sidebar on <html>, set before first paint). */
+@custom-variant folded (&:where([data-sidebar="folded"] *));
+
 /* VisualCon design tokens — technical hardware manual palette */
 :root {
   --paper: #f5f4ee;

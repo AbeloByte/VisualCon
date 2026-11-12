@@ -13,7 +13,8 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
-const themeScript = `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+// Saved theme and folded index, applied before first paint so the page never flashes the wrong look.
+const themeScript = `try{var d=document.documentElement,t=localStorage.getItem("theme");if(t==="light"||t==="dark")d.dataset.theme=t;if(localStorage.getItem("sidebar")==="folded")d.dataset.sidebar="folded"}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "VisualCon",
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        {/* Apply the saved theme before first paint so the page never flashes the wrong colours. */}
+        {/* Apply the saved theme and index fold before first paint. */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full flex flex-col">
