@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import type { BuildStep, Lensed } from "@/content/types";
 import { pill } from "@/components/ui/pill";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { canShowOnScreen } from "@/store/bench";
 import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
@@ -50,22 +51,27 @@ function ViewToggles({ showOnScreenToggle }: { showOnScreenToggle: boolean }) {
   return (
     <>
       <li className="lg:mt-2">
-        <button type="button" aria-pressed={exploded} onClick={toggleExploded} className={pill(exploded ? "on" : "off")}>
-          Exploded view
-        </button>
+        <Tooltip content="Pull the layers apart to see what's inside">
+          <button type="button" aria-pressed={exploded} onClick={toggleExploded} className={pill(exploded ? "on" : "off")}>
+            Exploded view
+          </button>
+        </Tooltip>
       </li>
       {showOnScreenToggle && (
         <li>
-          {/* Only a painted page has anything to show on a screen. */}
-          <button
-            type="button"
-            aria-pressed={onScreen}
-            disabled={!canShow}
-            onClick={toggleOnScreen}
-            className={pill(onScreen ? "on" : canShow ? "off" : "disabled")}
-          >
-            View on screen
-          </button>
+          {/* Only a painted page has anything to show on a screen. aria-disabled (not disabled) keeps
+              the button hoverable and focusable, so the tooltip can say why. */}
+          <Tooltip content={canShow ? "See the finished page on a monitor" : "Nothing painted yet. Run the build up to Paint first."}>
+            <button
+              type="button"
+              aria-pressed={onScreen}
+              aria-disabled={!canShow}
+              onClick={toggleOnScreen}
+              className={pill(onScreen ? "on" : canShow ? "off" : "disabled")}
+            >
+              View on screen
+            </button>
+          </Tooltip>
         </li>
       )}
     </>

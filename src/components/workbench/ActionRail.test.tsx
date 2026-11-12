@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { browserChassis as figure } from "@/figures/browser/content";
+import { TooltipProvider } from "@/components/ui/Tooltip";
 import { BenchProvider } from "@/store/BenchProvider";
 import { useSettings } from "@/store/settings";
 import { ActionRail } from "./ActionRail";
@@ -11,11 +12,13 @@ import { LensSwitch } from "./LensSwitch";
 function renderBench() {
   const config = { stepIds: figure.steps.map((s) => s.id), openOnStep: figure.openOnStep, screenFromStep: figure.screenFromStep };
   return render(
-    <BenchProvider config={config}>
-      <Hud steps={figure.steps} />
-      <ActionRail steps={figure.steps} onScreenCaption={figure.onScreenCaption} />
-      <LensSwitch />
-    </BenchProvider>,
+    <TooltipProvider>
+      <BenchProvider config={config}>
+        <Hud steps={figure.steps} />
+        <ActionRail steps={figure.steps} onScreenCaption={figure.onScreenCaption} />
+        <LensSwitch />
+      </BenchProvider>
+    </TooltipProvider>,
   );
 }
 
@@ -43,10 +46,21 @@ describe("build steps drive the readout and caption", () => {
   it("disables the on-screen view until the page is painted again", async () => {
     renderBench();
     const onScreen = screen.getByRole("button", { name: "View on screen" });
-    expect(onScreen).toBeEnabled();
+    expect(onScreen).toHaveAttribute("aria-disabled", "false");
 
     await userEvent.click(screen.getByRole("button", { name: /Fetch HTML/ }));
-    expect(onScreen).toBeDisabled();
+    expect(onScreen).toHaveAttribute("aria-disabled", "true");
+
+    // Still focusable (so its tooltip can explain why), but clicking does nothing.
+    await userEvent.click(onScreen);
+    expect(onScreen).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("moves between lens options with the arrow keys", async () => {
+    renderBench();
+    await userEvent.click(screen.getByRole("radio", { name: "code" }));
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("radio", { name: "vibe" })).toHaveFocus();
   });
 
   it("retells the caption in the vibe lens", async () => {

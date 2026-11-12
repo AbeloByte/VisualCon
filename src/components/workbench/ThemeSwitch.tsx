@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { Segmented } from "@/components/ui/Segmented";
 
 type Theme = "light" | "dark";
 const THEME_EVENT = "visualcon-theme";
@@ -34,24 +35,10 @@ function setTheme(theme: Theme) {
 export function ThemeSwitch() {
   // null on the server, so neither option renders as selected until we know.
   const theme = useSyncExternalStore(subscribe, readTheme, () => null);
-  const options: Theme[] = ["light", "dark"];
-
-  return (
-    <div role="radiogroup" aria-label="Theme" className="inline-flex rounded-full border-[1.5px] border-ink p-0.5">
-      {options.map((opt) => (
-        <button
-          key={opt}
-          type="button"
-          role="radio"
-          aria-checked={theme === opt}
-          onClick={() => setTheme(opt)}
-          className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase transition-colors ${
-            theme === opt ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"
-          }`}
-        >
-          {opt}
-        </button>
-      ))}
-    </div>
-  );
+  return <Segmented label="Theme" options={options} value={theme} onChange={setTheme} size="sm" />;
 }
+
+const options: { value: Theme; label: string }[] = [
+  { value: "light", label: "light" },
+  { value: "dark", label: "dark" },
+];

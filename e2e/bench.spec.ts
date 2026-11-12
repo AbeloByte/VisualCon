@@ -38,6 +38,11 @@ test("editing the sandbox re-runs the page", async ({ page }) => {
   await expect(page.getByText(/Can't find a complete <h1>/)).toBeVisible();
 });
 
+test("unknown addresses get the bench's own 404 page", async ({ page }) => {
+  await page.goto("/fig/not-a-figure");
+  await expect(page.getByText("404 · no such figure")).toBeVisible();
+});
+
 test("unbuilt figures point back to the first one", async ({ page }) => {
   await page.goto("/fig/dom");
   await expect(page.getByText("On the drawing board")).toBeVisible();
