@@ -62,7 +62,7 @@ export default function Home() {
           <div className="flex justify-center">
             <div className="flex w-full max-w-sm flex-col items-center">
               <ExplodedBox />
-              <div className="-mt-6 self-end">
+              <div className="self-end">
                 <Mascot say="let's look inside!" size={84} />
               </div>
             </div>
