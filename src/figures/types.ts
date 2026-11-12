@@ -7,4 +7,6 @@ export type FigureModule = {
   Stage: ComponentType; // the isometric model; reads its state from the bench store
   Sandbox: ComponentType<{ initialCode: string }>; // the Try It Yourself editor
   Readout?: ComponentType<{ steps: BuildStep[] }>; // live numbers, if they depend on more than the step
+  // Told as a guided lesson: its steps are StorySteps, and the story panel replaces the action rail.
+  guided?: boolean;
 };

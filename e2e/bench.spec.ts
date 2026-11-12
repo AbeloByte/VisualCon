@@ -2,10 +2,25 @@ import { expect, test } from "@playwright/test";
 
 // Smoke tests for the teaching loop: build, explode, inspect, edit, navigate.
 
-test("home opens the first figure", async ({ page }) => {
+test("home says what VisualCon is, then starts the course at Fig. 01", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "See how the web works. The simple version." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How a lesson works" })).toBeVisible();
+  await page.getByRole("link", { name: "Start with Fig. 01 →" }).first().click();
   await expect(page).toHaveURL(/\/fig\/browser$/);
   await expect(page.getByRole("heading", { name: /The Browser Chassis/ })).toBeVisible();
+});
+
+test("Introduction opens a guide beside the sidebar, without leaving the app", async ({ page }) => {
+  await page.goto("/fig/dom");
+  const rail = page.getByRole("complementary", { name: "Figures" });
+  await rail.getByRole("link", { name: "Introduction: what VisualCon is" }).click();
+  await expect(page).toHaveURL(/\/intro$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome to VisualCon" })).toBeVisible();
+  await expect(rail.getByRole("link", { name: "Introduction: what VisualCon is" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "How a figure page works" })).toBeVisible();
+  await page.getByRole("link", { name: /Start with Fig\. 01/ }).click();
+  await expect(page).toHaveURL(/\/fig\/browser$/);
 });
 
 test("building, exploding and inspecting a layer", async ({ page }) => {
@@ -181,28 +196,31 @@ for (const { path, bench: benchName, marker } of turntables) {
   });
 }
 
-test("the bench index folds into a rail of figure numbers, and stays folded", async ({ page }) => {
+test("the sidebar opens with every figure named, and folds down to just the numbers", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/fig/dom");
-  const index = page.locator("#bench-index");
-  const fold = page.getByRole("button", { name: "Fold the bench index" });
-  await expect(fold).toHaveAttribute("aria-expanded", "true");
-  expect((await index.boundingBox())!.width).toBeGreaterThan(200);
+  const rail = page.getByRole("complementary", { name: "Figures" });
+  const name = rail.getByText("The Box Model", { exact: true }).locator(".."); // the label beside the number
 
-  await fold.click();
-  const unfold = page.getByRole("button", { name: "Unfold the bench index" });
-  await expect(unfold).toHaveAttribute("aria-expanded", "false");
-  await expect.poll(async () => (await index.boundingBox())!.width).toBeLessThan(80);
+  // Open by default: names show, no hover needed.
+  await expect(name).toHaveCSS("opacity", "1");
+  expect((await rail.boundingBox())!.width).toBeGreaterThan(200);
+  await expect(rail.getByRole("link", { name: /Fig\. 02 · The DOM Tree/ })).toHaveAttribute("aria-current", "page");
 
-  // The rail still navigates, and the fold is remembered across pages and reloads.
-  await page.getByRole("link", { name: /Fig\. 03 · The Box Model/ }).click();
+  // Folded: only the numbers, and hovering doesn't bring the names back.
+  await page.getByRole("button", { name: "Fold the sidebar" }).click();
+  await expect.poll(async () => (await rail.boundingBox())!.width).toBeLessThan(80);
+  await expect(name).toBeHidden();
+  await rail.hover();
+  await expect(name).toBeHidden();
+
+  // The fold is remembered, the rail still navigates, and Ctrl+B opens it again.
+  await rail.getByRole("link", { name: /Fig\. 03 · The Box Model/ }).click();
   await expect(page).toHaveURL(/\/fig\/box-model$/);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Unfold the bench index" })).toBeVisible();
-  expect((await index.boundingBox())!.width).toBeLessThan(80);
-
+  await expect(page.getByRole("button", { name: "Unfold the sidebar" })).toBeVisible();
   await page.keyboard.press("Control+b");
-  await expect(page.getByRole("button", { name: "Fold the bench index" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fold the sidebar" })).toBeVisible();
 });
 
 test("unknown addresses get the bench's own 404 page", async ({ page }) => {
@@ -210,57 +228,46 @@ test("unknown addresses get the bench's own 404 page", async ({ page }) => {
   await expect(page.getByText("404 · no such figure")).toBeVisible();
 });
 
-test("the event loop runs the script first, then microtasks, then a task: A D C B", async ({ page }) => {
+test("the event loop lesson explains what it is, builds the machine up, and checks before it tells", async ({ page }) => {
   await page.goto("/fig/event-loop");
+  const lesson = page.getByRole("region", { name: "Lesson" });
+  const title = lesson.getByRole("heading", { level: 2 });
+  const next = lesson.getByRole("button", { name: "Continue ▸" });
+  const code = page.getByRole("region", { name: "The program, step by step" });
   const reading = (label: string) => page.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
   const machine = (state: RegExp) => expect(page.getByRole("img", { name: state })).toBeAttached();
-  await expect(reading("Console")).toHaveText("–");
 
-  // The timer's callback waits in the Web APIs, then moves to the task queue a line later.
-  await page.getByRole("button", { name: "setTimeout(B)" }).click();
-  await machine(/Timers: cb B\. Microtask queue: empty\. Task queue: empty/);
-  await page.getByRole("button", { name: 'console.log("D")' }).click();
-  await machine(/Timers: empty\. Microtask queue: cb C\. Task queue: cb B/);
-  await expect(reading("Console")).toHaveText("A D");
+  await expect(title).toHaveText("What is the event loop?"); // it starts by saying what the thing is
+  await next.click();
+  await expect(lesson.getByRole("navigation", { name: "Chapters" }).getByRole("button", { name: "The problem" })).toHaveAttribute("aria-current", "step");
 
-  await page.getByRole("button", { name: "Script ends" }).click();
-  await machine(/Call stack: empty\./);
-  await expect(reading("Status")).toHaveText("STACK EMPTY");
+  await next.click();
+  await next.click();
+  await expect(title).toHaveText("Plain code runs right away");
+  await expect(code.locator('[aria-current="step"]')).toContainText('console.log("A");');
+  await expect(reading("Console")).toHaveText("A");
 
-  // Microtasks drain before the task runs, even though the timer was set first.
-  await page.getByRole("button", { name: "Run microtask C" }).click();
+  await next.click();
+  await machine(/Timers: cb B\./); // handed to the browser
+  await next.click();
+  await expect(title).toHaveText("Finished work waits its turn");
+  await machine(/Timers: empty\. Microtask queue: empty\. Task queue: cb B/); // the timer went off: B waits in line
+
+  for (let i = 0; i < 4; i++) await next.click();
+  await expect(title).toHaveText("Check: which comes first?");
+  await expect(lesson.getByRole("button", { name: "Pick an answer" })).toBeDisabled(); // it asks before it tells
+  await lesson.getByRole("button", { name: "B", exact: true }).click();
+  await expect(lesson.getByText(/Not quite/)).toBeVisible();
+
+  await next.click();
+  await expect(title).toHaveText("Follow-ups go first");
   await machine(/Call stack: cb C\./);
-  await expect(reading("Console")).toHaveText("A D C");
-  await page.getByRole("button", { name: "Run task B" }).click();
+  await next.click();
   await expect(reading("Console")).toHaveText("A D C B");
-  await expect(reading("Status")).toHaveText("DONE");
-});
 
-test("Next step walks the program: the running line is lit, the moved tile says why", async ({ page }) => {
-  await page.goto("/fig/event-loop");
-  const trace = page.getByRole("region", { name: "The program, step by step" });
-  const next = trace.getByRole("button", { name: "Next step ▸" });
-  const current = trace.locator('[aria-current="step"]');
-
-  await expect(current).toHaveCount(0); // nothing has run yet
-  await next.click();
-  await expect(current).toContainText('console.log("A");');
-  await expect(page.getByText("runs now: prints A")).toBeVisible();
-
-  await next.click();
-  await expect(current).toContainText("setTimeout(");
-  await expect(page.getByText("waits for the timer")).toBeVisible();
-
-  for (let i = 0; i < 4; i++) await next.click(); // .then, log D, script ends, microtask C
-  // The loop is now running C's callback: the lit line is the promise line, not the next one down.
-  await expect(current).toContainText("Promise.resolve().then(");
-  await expect(page.getByText("microtasks go first")).toBeVisible();
-  await expect(trace.getByLabel("Console: A D C")).toBeVisible();
-
-  await next.click();
-  await expect(trace.getByLabel("Console: A D C B")).toBeVisible();
-  await trace.getByRole("button", { name: "↺ Run again" }).click();
-  await expect(trace.getByLabel("Console: nothing yet")).toBeVisible();
+  // Chapters jump around the story.
+  await lesson.getByRole("button", { name: "What it is" }).click();
+  await expect(title).toHaveText("What is the event loop?");
 });
 
 test("write a program, guess its order, run it on the bench and see where the guess went wrong", async ({ page }) => {
@@ -282,10 +289,10 @@ test("write a program, guess its order, run it on the bench and see where the gu
   await expect(reading("Console")).toHaveText("S M T"); // the HUD follows the reader's program too
   await expect(trace.getByLabel(/Your guess: T M S\. 1 of 3 in the right place/)).toBeVisible();
 
-  // The rail plays the demo: touching it leaves the reader's program.
-  await page.getByRole("button", { name: "Script ends" }).click();
+  // Going back to the lesson leaves the reader's program.
+  await page.getByRole("region", { name: "Lesson" }).getByRole("button", { name: "Why it matters" }).click();
   await expect(trace.getByText("Your program")).toHaveCount(0);
-  await expect(reading("Console")).toHaveText("A D");
+  await expect(reading("Console")).toHaveText("A D C B");
 });
 
 test("the event loop machine lifts off its tray to show the wiring", async ({ page }) => {

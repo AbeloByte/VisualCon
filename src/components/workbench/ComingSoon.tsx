@@ -6,7 +6,7 @@ import { Sidebar } from "./Sidebar";
 // A figure that's in the index but has no bench yet.
 export function ComingSoon({ figure }: { figure: FigureRef }) {
   return (
-    <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] content-start lg:grid-cols-[240px_minmax(0,1fr)] lg:folded:grid-cols-[64px_minmax(0,1fr)] lg:content-stretch">
+    <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] content-start lg:grid-cols-[272px_minmax(0,1fr)] lg:folded:grid-cols-[64px_minmax(0,1fr)]">
       <Sidebar activeId={figure.id} />
 
       <main className="flex min-w-0 flex-col p-4 lg:p-8">

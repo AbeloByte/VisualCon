@@ -13,7 +13,7 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
-// Saved theme and folded index, applied before first paint so the page never flashes the wrong look.
+// Saved theme and folded sidebar, applied before first paint so the page never flashes the wrong look.
 const themeScript = `try{var d=document.documentElement,t=localStorage.getItem("theme");if(t==="light"||t==="dark")d.dataset.theme=t;if(localStorage.getItem("sidebar")==="folded")d.dataset.sidebar="folded"}catch(e){}`;
 
 export const metadata: Metadata = {

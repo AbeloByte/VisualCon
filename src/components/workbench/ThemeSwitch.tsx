@@ -42,3 +42,28 @@ const options: { value: Theme; label: string }[] = [
   { value: "light", label: "light" },
   { value: "dark", label: "dark" },
 ];
+
+// The same choice as one icon button, for the slim rail: shows the theme you'd switch to.
+export function ThemeToggle() {
+  const theme = useSyncExternalStore(subscribe, readTheme, () => null);
+  const next: Theme = theme === "dark" ? "light" : "dark";
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(next)}
+      aria-label={`Switch to ${next} mode`}
+      className="grid size-10 place-items-center rounded-md border-[1.5px] border-transparent text-ink outline-none transition-colors hover:border-ink focus-visible:ring-2 focus-visible:ring-cobalt-bright"
+    >
+      <svg viewBox="0 0 20 20" width={18} height={18} aria-hidden fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+        {next === "dark" ? (
+          <path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8Z" strokeLinejoin="round" />
+        ) : (
+          <>
+            <circle cx="10" cy="10" r="3.5" />
+            <path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6 16 16M4 16l1.4-1.4M14.6 5.4 16 4" />
+          </>
+        )}
+      </svg>
+    </button>
+  );
+}

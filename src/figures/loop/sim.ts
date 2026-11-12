@@ -29,7 +29,9 @@ export type Machine = {
   ticks: number; // how many times the loop has handed a callback to the stack
 };
 
-export type Phase = "idle" | "script" | "end" | "microtask" | "task";
+// "timer" is a timer going off mid-script: its callback moves to the task queue. The story shows it as
+// its own step; a plain run folds it into the next line.
+export type Phase = "idle" | "script" | "timer" | "end" | "microtask" | "task";
 
 // Which line of the program this move belongs to: the line itself running, or its callback later.
 export type Cursor = { line: number; part: "line" | "callback" };

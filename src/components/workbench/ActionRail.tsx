@@ -14,7 +14,7 @@ type ActionRailProps = { steps: BuildStep[]; onScreenCaption?: Lensed };
 export function ActionRail({ steps, onScreenCaption }: ActionRailProps) {
   return (
     <div className="flex flex-col gap-3">
-      <ol className="flex flex-wrap gap-2 lg:flex-col lg:items-start">
+      <ol className="flex flex-wrap gap-2">
         <StepButtons steps={steps} />
         <ViewToggles showOnScreenToggle={!!onScreenCaption} />
       </ol>
@@ -41,7 +41,7 @@ function StepButtons({ steps }: { steps: BuildStep[] }) {
   });
 }
 
-function ViewToggles({ showOnScreenToggle }: { showOnScreenToggle: boolean }) {
+export function ViewToggles({ showOnScreenToggle }: { showOnScreenToggle: boolean }) {
   const exploded = useBench((s) => s.exploded);
   const toggleExploded = useBench((s) => s.toggleExploded);
   const onScreen = useBench((s) => s.onScreen);
@@ -50,7 +50,7 @@ function ViewToggles({ showOnScreenToggle }: { showOnScreenToggle: boolean }) {
 
   return (
     <>
-      <li className="lg:mt-2">
+      <li>
         <Tooltip content="Pull the layers apart to see what's inside">
           <button type="button" aria-pressed={exploded} onClick={toggleExploded} className={pill(exploded ? "on" : "off")}>
             Exploded view
@@ -89,11 +89,11 @@ function Caption({ steps, onScreenCaption }: ActionRailProps) {
       : { key: `${steps[buildStep].id}-${lens}`, text: steps[buildStep].caption[lens] };
 
   return (
-    <div className="min-h-[4.5rem] rounded-md border-[1.5px] border-ink bg-paper p-2 lg:max-w-[180px]" aria-live="polite">
+    <div className="min-h-[4.5rem] rounded-md border-[1.5px] border-ink bg-paper p-3" aria-live="polite">
       <AnimatePresence mode="wait" initial={false}>
         <motion.p
           key={caption.key}
-          className="font-mono text-[10px] uppercase leading-snug"
+          className="text-sm leading-relaxed"
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}

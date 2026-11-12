@@ -13,12 +13,15 @@ import { sourceOf, type Line, type Snapshot } from "./sim";
 // Highlights use a ring (a box-shadow), not padding, so lit code keeps its exact spacing.
 // Lane tints, so a lit callback matches the queue it came from.
 const CALLBACK_TINT = { microtask: "bg-cobalt/15 text-cobalt", task: "bg-warning/25" } as const;
+const TASK_SIDE = new Set(["task", "timer"]); // phases whose lit callback belongs to the task queue
 
 // A line is "done" once its turn has passed; its callback is done once the loop has run it.
 function lineState(i: number, step: Snapshot, ran: Set<number>) {
   const { cursor, phase } = step;
   const scriptOver = phase === "end" || phase === "microtask" || phase === "task";
-  const line = cursor?.part === "line" && cursor.line === i ? "now" : scriptOver || (cursor && cursor.line > i) ? "done" : "todo";
+  // A timer going off lights its callback; the line that set the timer has already run.
+  const passed = cursor && (cursor.line > i || (phase === "timer" && cursor.line === i));
+  const line = cursor?.part === "line" && cursor.line === i ? "now" : scriptOver || passed ? "done" : "todo";
   const callback = cursor?.part === "callback" && cursor.line === i ? "now" : ran.has(i) ? "done" : "todo";
   return { line, callback };
 }
@@ -26,7 +29,9 @@ function lineState(i: number, step: Snapshot, ran: Set<number>) {
 function CodeLines({ program, steps, index }: { program: Line[]; steps: Snapshot[]; index: number }) {
   const step = steps[index];
   // Callbacks the loop has already run, before this move.
-  const ran = new Set(steps.slice(0, index).flatMap((s) => (s.cursor?.part === "callback" ? [s.cursor.line] : [])));
+  const ran = new Set(
+    steps.slice(0, index).flatMap((s) => (s.cursor?.part === "callback" && s.phase !== "timer" ? [s.cursor.line] : [])),
+  );
 
   return (
     <ol className="font-mono text-xs leading-6">
@@ -34,7 +39,7 @@ function CodeLines({ program, steps, index }: { program: Line[]; steps: Snapshot
         const { before, callback, after } = sourceOf(line);
         const state = lineState(i, step, ran);
         const lineTone = state.line === "now" ? "bg-ink text-paper ring-2 ring-ink" : state.line === "done" ? "text-ink-muted" : "";
-        const tint = step.phase === "task" ? CALLBACK_TINT.task : CALLBACK_TINT.microtask;
+        const tint = TASK_SIDE.has(step.phase) ? CALLBACK_TINT.task : CALLBACK_TINT.microtask;
         const callbackTone =
           state.callback === "now" ? `${tint} font-bold ring-[1.5px] ring-current` : state.callback === "done" ? "text-ink-muted" : "";
         return (
@@ -113,27 +118,34 @@ export function LoopTrace() {
 
   return (
     <section aria-label="The program, step by step" className="rounded-md border-[1.5px] border-ink p-3">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <p className="mr-auto font-mono text-[10px] uppercase tracking-widest text-ink-muted">
-          {mode === "yours" && <span className="mr-1 rounded-full bg-cobalt-bright px-1.5 py-0.5 text-white">Your program</span>}
-          Step {index + 1} of {steps.length} · <span className="text-ink">{step.label}</span>
-        </p>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => go(index - 1)} disabled={index === 0} className={pill(index === 0 ? "disabled" : "off")}>
-            ◂ Back
-          </button>
-          <button type="button" onClick={() => go(atEnd ? 0 : index + 1)} className={pill("on", "hover:bg-cobalt hover:border-cobalt")}>
-            {atEnd ? "↺ Run again" : "Next step ▸"}
-          </button>
+      {mode === "yours" && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <p className="mr-auto font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+            <span className="mr-1 rounded-full bg-cobalt-bright px-1.5 py-0.5 text-white">Your program</span>
+            Step {index + 1} of {steps.length} · <span className="text-ink">{step.label}</span>
+          </p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => go(index - 1)} disabled={index === 0} className={pill(index === 0 ? "disabled" : "off")}>
+              ◂ Back
+            </button>
+            <button type="button" onClick={() => go(atEnd ? 0 : index + 1)} className={pill("on", "hover:bg-cobalt hover:border-cobalt")}>
+              {atEnd ? "↺ Run again" : "Next step ▸"}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
+      {mode === "demo" && (
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-widest text-ink-muted">The program</p>
+      )}
 
       <CodeLines program={program} steps={steps} index={index} />
 
-      {/* The why, in plain size: the rail's caption only covers the demo, and this sits where the eye is. */}
-      <p className="mt-2 border-t-[1.5px] border-ink/20 pt-2 text-sm leading-snug" aria-live="polite">
-        {step.caption[lens]}
-      </p>
+      {/* The why, for the reader's own run. In the lesson, the story panel tells it instead. */}
+      {mode === "yours" && (
+        <p className="mt-2 border-t-[1.5px] border-ink/20 pt-2 text-sm leading-snug" aria-live="polite">
+          {step.caption[lens]}
+        </p>
+      )}
 
       <div className="mt-2 border-t-[1.5px] border-ink/20 pt-2">
         <Console output={step.machine.output} />

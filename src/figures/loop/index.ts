@@ -9,4 +9,5 @@ export const loopFigure: FigureModule = {
   Stage: LoopStage,
   Sandbox: LoopSandbox,
   Readout: LoopReadout, // follows the reader's own program too, not just the rail
+  guided: true,
 };
