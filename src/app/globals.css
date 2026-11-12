@@ -30,7 +30,9 @@
   }
 }
 
-:root[data-theme="dark"] {
+/* A picked theme. Also works on any element, so one part of a page can show the other theme (the
+   illustrations gallery shows every drawing in both). */
+[data-theme="dark"] {
   --paper: #121212;
   --ink: #ededed;
   --ink-muted: #a8a6a0;
@@ -38,6 +40,16 @@
   --tray: #1d1d1c;
   --cobalt: #3b82f6; /* brighter so blue ink stays readable on dark paper */
   color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --paper: #f5f4ee;
+  --ink: #1a1a1a;
+  --ink-muted: #5c5a54;
+  --slab: #1a1a1a;
+  --tray: #e4e2d8;
+  --cobalt: #1e40af;
+  color-scheme: light;
 }
 
 @theme inline {
