@@ -15,6 +15,43 @@ export const shoppingList: DomNode = el("html", "html", [
   ]),
 ]);
 
+// The same page after `ul.appendChild(li)` adds a third item.
+export const shoppingListWithEggs: DomNode = el("html", "html", [
+  el("body", "body", [
+    el("h1", "h1", [text("t-shopping", "Shopping")]),
+    el("ul", "ul", [
+      el("li-1", "li", [text("t-milk", "Milk")]),
+      el("li-2", "li", [text("t-bread", "Bread")]),
+      el("li-3", "li", [text("t-eggs", "Eggs")]),
+    ]),
+  ]),
+]);
+
+export type Token = { kind: "start" | "end" | "text"; value: string; lineBreakAfter: boolean };
+
+// Tags that start a new line in the markup sheet, so it reads like indented source.
+const BREAK_AFTER_START = new Set(["html", "body", "ul"]);
+const BREAK_AFTER_END = new Set(["h1", "li", "ul", "body"]);
+
+// Serialises a tree back into the token stream the tokenizer would have produced.
+// `omitEndTagOf` drops one element's closing tag, to show the parser repairing missing markup.
+export function tokenize(root: DomNode, omitEndTagOf?: string): Token[] {
+  const tokens: Token[] = [];
+  function visit(node: DomNode) {
+    if (node.kind === "text") {
+      tokens.push({ kind: "text", value: node.text, lineBreakAfter: false });
+      return;
+    }
+    tokens.push({ kind: "start", value: `<${node.tag}>`, lineBreakAfter: BREAK_AFTER_START.has(node.tag) });
+    node.children.forEach(visit);
+    if (node.id !== omitEndTagOf) {
+      tokens.push({ kind: "end", value: `</${node.tag}>`, lineBreakAfter: BREAK_AFTER_END.has(node.tag) });
+    }
+  }
+  visit(root);
+  return tokens;
+}
+
 export type PlacedNode = {
   id: string;
   kind: DomNode["kind"];

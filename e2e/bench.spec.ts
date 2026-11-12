@@ -49,6 +49,24 @@ test("the DOM tree figure explodes into its floors", async ({ page }) => {
   await expect(depthLabel).toHaveCSS("opacity", "1");
 });
 
+test("the DOM build steps drive the tree and readout", async ({ page }) => {
+  await page.goto("/fig/dom");
+  const tree = (nodes: number) => page.getByRole("img", { name: new RegExp(`DOM tree: ${nodes} nodes`) });
+  const reading = (label: string) => page.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
+
+  await page.getByRole("button", { name: "Tokenize" }).click();
+  await expect(reading("Tokens")).toHaveText("15");
+  await expect(reading("Nodes")).toHaveText("0");
+
+  await page.getByRole("button", { name: "appendChild()" }).click();
+  await expect(tree(11)).toBeVisible();
+  await expect(page.getByText(/ul\.appendChild\(li\)/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Forget a tag" }).click();
+  await expect(reading("Status")).toHaveText("REPAIRED");
+  await expect(page.getByText("</li> auto-closed")).toBeVisible();
+});
+
 test("unknown addresses get the bench's own 404 page", async ({ page }) => {
   await page.goto("/fig/not-a-figure");
   await expect(page.getByText("404 · no such figure")).toBeVisible();
