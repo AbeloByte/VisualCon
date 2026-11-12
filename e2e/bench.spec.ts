@@ -180,6 +180,30 @@ for (const { path, bench: benchName, marker } of turntables) {
   });
 }
 
+test("the bench index folds into a rail of figure numbers, and stays folded", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/fig/dom");
+  const index = page.locator("#bench-index");
+  const fold = page.getByRole("button", { name: "Fold the bench index" });
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  expect((await index.boundingBox())!.width).toBeGreaterThan(200);
+
+  await fold.click();
+  const unfold = page.getByRole("button", { name: "Unfold the bench index" });
+  await expect(unfold).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(async () => (await index.boundingBox())!.width).toBeLessThan(80);
+
+  // The rail still navigates, and the fold is remembered across pages and reloads.
+  await page.getByRole("link", { name: /Fig\. 03 · The Box Model/ }).click();
+  await expect(page).toHaveURL(/\/fig\/box-model$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Unfold the bench index" })).toBeVisible();
+  expect((await index.boundingBox())!.width).toBeLessThan(80);
+
+  await page.keyboard.press("Control+b");
+  await expect(page.getByRole("button", { name: "Fold the bench index" })).toBeVisible();
+});
+
 test("unknown addresses get the bench's own 404 page", async ({ page }) => {
   await page.goto("/fig/not-a-figure");
   await expect(page.getByText("404 · no such figure")).toBeVisible();

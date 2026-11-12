@@ -14,7 +14,7 @@ export function Workbench({ figureModule }: { figureModule: FigureModule }) {
   const config = { stepIds: figure.steps.map((s) => s.id), openOnStep: figure.openOnStep, screenFromStep: figure.screenFromStep };
 
   return (
-    <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] content-start lg:grid-cols-[240px_minmax(0,1fr)] lg:content-stretch">
+    <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] content-start lg:grid-cols-[240px_minmax(0,1fr)] lg:folded:grid-cols-[64px_minmax(0,1fr)] lg:content-stretch">
       <Sidebar activeId={figure.id} />
 
       {/* Keyed by figure so each figure opens on its own fresh bench state. */}

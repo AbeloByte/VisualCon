@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- VisualCon mark on an ink tile (same geometry as src/components/brand/mark.ts), readable on light and dark tabs. -->
+  <rect width="32" height="32" rx="7" fill="#1A1A1A"/>
+  <polygon points="5,22.5 16,17 27,22.5 16,28" fill="#F5F4EE" fill-opacity="0.35" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="5,16 16,10.5 27,16 16,21.5" fill="#F5F4EE" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="5,9.5 16,4 27,9.5 16,15" fill="#2563EB" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
