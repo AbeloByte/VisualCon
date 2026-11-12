@@ -11,6 +11,12 @@ export function generateStaticParams() {
   return allFigures.map((f) => ({ id: f.id }));
 }
 
+// Opt this route out of Next's dev-only instant-navigation check. In Next 16.4 the check can't finish
+// on this route ("a Client Component in a parent segment prevented the page from rendering"), even
+// though every figure is prerendered from generateStaticParams. This only turns off that dev check;
+// the pages are still built ahead of time. Revisit when upgrading Next.
+export const instant = false;
+
 export async function generateMetadata({ params }: PageProps<"/fig/[id]">): Promise<Metadata> {
   const fig = findFigureRef((await params).id);
   return fig ? { title: `Fig. ${fig.number} · ${fig.title} — VisualCon` } : {};

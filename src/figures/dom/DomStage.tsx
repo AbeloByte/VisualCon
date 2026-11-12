@@ -1,142 +1,336 @@
 "use client";
 
-import { motion, MotionConfig } from "motion/react";
+import { useEffect, useMemo } from "react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import type { Lens } from "@/content/types";
 import { stageSpring } from "@/components/stage/iso";
 import { flatOnFloor, project, toPoints, type Point } from "@/lib/isoProjection";
 import { useBench } from "@/store/BenchProvider";
-import { layoutTree, shoppingList, treeStats, type PlacedNode } from "./tree";
+import { useLens } from "@/store/settings";
+import { domTree } from "./content";
+import { describeNode } from "./describe";
+import { useShoppingList } from "./listStore";
+import { NodeCard } from "./NodeCard";
+import { sceneTree, type DomScene } from "./scene";
+import { buildPage, layoutTree, MAX_ITEMS, QUERY, tokenize, treeStats, type PlacedNode, type Token } from "./tree";
 
 // Fig. 02: the DOM as a building. Each generation is a floor; deeper nodes sit on lower floors.
+// Every node is positioned on its own, so it can travel between the sheet, the row and the tree.
 
-const SLOT = 90; // floor distance between neighbouring leaves
+const SLOT = 72; // floor distance between neighbouring leaves
+const MAX_LEAVES = MAX_ITEMS + 2; // the heading's text, every item, and the one appendChild adds
+const LEVELS = 5; // html › body › h1/ul › li › text
 const BLOCK = { half: 17, height: 16 }; // element block footprint half-size and height
 const CHIP = { halfU: 28, halfV: 10, height: 1 }; // flat text-node tag
 const FLOOR_DEPTH = 30; // floor plate half-depth along v
-const FLOOR_MARGIN = 0.6 * SLOT;
-const GAP = { collapsed: 44, exploded: 64 }; // screen distance between floors; collapsed still clears a block
-const LABEL_ROOM = 96; // space right of the floors for depth labels
+const GAP = { collapsed: 44, exploded: 64 }; // screen distance between floors
+const ROW = { depth: 2, spacing: 44 }; // "Make nodes": elements stand in one line on the middle floor
+const DROP = 40; // how far above its spot a node waits before it appears
+const LABEL_ROOM = 96;
 const PAD = 16;
 
-const nodes = layoutTree(shoppingList);
-const levels = treeStats(nodes).levels;
-const byId = new Map(nodes.map((n) => [n.id, n]));
-const uOf = (n: PlacedNode) => n.slot * SLOT;
-const topOf = (n: PlacedNode) => (n.kind === "element" ? BLOCK.height : CHIP.height);
-
-const span = { min: Math.min(...nodes.map(uOf)) - FLOOR_MARGIN, max: Math.max(...nodes.map(uOf)) + FLOOR_MARGIN };
+// The building is sized for the longest list the sandbox allows, so editing never rescales it.
+const HALF_SPAN = ((MAX_LEAVES - 1) / 2) * SLOT + 0.6 * SLOT;
 const floorCorners = [
-  project(span.min, -FLOOR_DEPTH),
-  project(span.max, -FLOOR_DEPTH),
-  project(span.max, FLOOR_DEPTH),
-  project(span.min, FLOOR_DEPTH),
+  project(-HALF_SPAN, -FLOOR_DEPTH),
+  project(HALF_SPAN, -FLOOR_DEPTH),
+  project(HALF_SPAN, FLOOR_DEPTH),
+  project(-HALF_SPAN, FLOOR_DEPTH),
 ];
-
-// The viewBox fits the exploded building plus labels; collapsed, the building is re-centred inside it.
 const xs = floorCorners.map((p) => p.x);
 const ys = floorCorners.map((p) => p.y);
 const VIEW = {
   x: Math.min(...xs) - PAD,
-  y: Math.min(...ys) - BLOCK.height - PAD,
+  y: Math.min(...ys) - BLOCK.height - PAD - DROP,
   width: Math.max(...xs) - Math.min(...xs) + LABEL_ROOM + 2 * PAD,
-  height: Math.max(...ys) - Math.min(...ys) + (levels - 1) * GAP.exploded + BLOCK.height + 2 * PAD,
+  height: Math.max(...ys) - Math.min(...ys) + (LEVELS - 1) * GAP.exploded + BLOCK.height + 2 * PAD + DROP,
 };
-const RECENTRE = ((levels - 1) * (GAP.exploded - GAP.collapsed)) / 2;
+const RECENTRE = ((LEVELS - 1) * (GAP.exploded - GAP.collapsed)) / 2;
 
-// Far-to-near, so nearer blocks are drawn over farther ones (larger u sits farther back).
-const depthOrder = (a: PlacedNode, b: PlacedNode) => uOf(b) - uOf(a);
+const topOf = (n: PlacedNode) => (n.kind === "element" ? BLOCK.height : CHIP.height);
+const shift = (p: Point, dy: number): Point => ({ x: p.x, y: p.y + dy });
+
+type Spot = { u: number; depth: number; visible: boolean };
+
+// Where every node stands in a scene. Trees are centred on the floor, whatever their width.
+function placeNodes(scene: DomScene, current: PlacedNode[], appended: PlacedNode[]): Map<string, Spot> {
+  const centred = (nodes: PlacedNode[]) => {
+    const leaves = treeStats(nodes).leaves;
+    return new Map(nodes.map((n) => [n.id, { u: (n.slot - (leaves - 1) / 2) * SLOT, depth: n.depth }]));
+  };
+  const inTree = centred(current);
+  const eventual = centred(appended); // nodes not on the page yet wait above where they'll land
+  const rowIds = current.filter((n) => n.kind === "element").map((n) => n.id);
+
+  return new Map(
+    appended.map((n) => {
+      const spot = inTree.get(n.id) ?? eventual.get(n.id)!;
+      const visible = inTree.has(n.id) && (n.kind === "element" ? scene.elements !== "none" : scene.texts && scene.elements === "tree");
+      if (n.kind === "element" && scene.elements === "row" && inTree.has(n.id)) {
+        const i = rowIds.indexOf(n.id);
+        return [n.id, { u: (i - (rowIds.length - 1) / 2) * ROW.spacing, depth: ROW.depth, visible }];
+      }
+      return [n.id, { ...spot, visible }];
+    }),
+  );
+}
 
 export function DomStage() {
+  const lens = useLens();
   const exploded = useBench((s) => s.exploded);
+  const scene = domTree.steps[useBench((s) => s.buildStep)].scene;
+  const selectedId = useBench((s) => s.activeLayerId);
+  const select = useBench((s) => s.setActiveLayer);
+  const list = useShoppingList((s) => s.list);
   const gap = exploded ? GAP.exploded : GAP.collapsed;
+
+  const { loaded, tree, unclosed, matched } = useMemo(() => sceneTree(scene, list), [scene, list]);
+  const current = useMemo(() => layoutTree(tree), [tree]);
+  const everyNode = useMemo(() => layoutTree(buildPage(list, { append: true })), [list]);
+  const spots = placeNodes(scene, current, everyNode);
+  const tokens = useMemo(() => tokenize(loaded, unclosed), [loaded, unclosed]);
+
+  const screenOf = (id: string, z = 0) => {
+    const s = spots.get(id)!;
+    return shift(project(s.u, 0, z), s.depth * gap);
+  };
+  // Upper floors are nearer the camera, so they draw last; within a floor, far (high u) first.
+  const drawOrder = [...everyNode].sort((a, b) => {
+    const sa = spots.get(a.id)!;
+    const sb = spots.get(b.id)!;
+    return sb.depth - sa.depth || sb.u - sa.u;
+  });
+
+  const selected = selectedId && spots.get(selectedId)?.visible ? describeNode(tree, selectedId) : null;
+  useEffect(() => {
+    if (selectedId && !selected) select(null); // the node left the page or isn't built yet
+  }, [selectedId, selected, select]);
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && select(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, select]);
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="mx-auto w-full max-w-[600px]">
-        <svg
-          viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
-          className="h-auto w-full overflow-visible"
-          role="img"
-          aria-label={`DOM tree: ${nodes.length} nodes on ${levels} levels`}
-        >
-          <motion.g initial={false} animate={{ y: exploded ? 0 : RECENTRE }} transition={stageSpring}>
-            {/* Deepest floor first: upper floors are nearer the camera and draw over lower ones. */}
-            {Array.from({ length: levels }, (_, d) => levels - 1 - d).map((depth) => (
-              <Floor key={depth} depth={depth} gap={gap} showLabel={exploded} />
-            ))}
-          </motion.g>
-        </svg>
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+        <AnimatePresence>
+          {selected && (
+            <NodeCard
+              key="card"
+              info={selected}
+              repaired={unclosed.includes(selected.id)}
+              matched={matched.includes(selected.id)}
+              lens={lens}
+              onClose={() => select(null)}
+            />
+          )}
+        </AnimatePresence>
+
+        <div className="mx-auto w-full max-w-[600px]">
+          <svg
+            viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
+            className="h-auto w-full overflow-visible"
+            role="group"
+            aria-label={`DOM tree: ${current.length} nodes on ${LEVELS} levels`}
+            onClick={(e) => e.target === e.currentTarget && select(null)}
+          >
+            <motion.g initial={false} animate={{ y: exploded ? 0 : RECENTRE }} transition={stageSpring}>
+              {Array.from({ length: LEVELS }, (_, depth) => (
+                <Floor key={depth} depth={depth} gap={gap} showLabel={exploded} lens={lens} />
+              ))}
+
+              <MarkupSheet tokens={tokens} mode={scene.sheet} at={ROW.depth * gap} />
+              <QueryBanner shown={scene.query} count={matched.length} lens={lens} />
+
+              {everyNode
+                .filter((n) => n.parentId)
+                .map((child) => {
+                  const childSpot = spots.get(child.id)!;
+                  const parentSpot = spots.get(child.parentId!)!;
+                  const linked = scene.elements === "tree" && childSpot.visible;
+                  // Along the parent's floor to the spot above the child, then straight down to its top.
+                  const from = screenOf(child.parentId!);
+                  const corner = shift(project(childSpot.u, 0), parentSpot.depth * gap);
+                  const to = screenOf(child.id, topOf(child));
+                  return (
+                    <motion.path
+                      key={child.id}
+                      fill="none"
+                      stroke="var(--cobalt)"
+                      strokeWidth={1.5}
+                      initial={false}
+                      animate={{ d: `M${from.x},${from.y} L${corner.x},${corner.y} L${to.x},${to.y}`, opacity: linked ? 1 : 0 }}
+                      transition={stageSpring}
+                    />
+                  );
+                })}
+
+              {drawOrder.map((node) => {
+                const spot = spots.get(node.id)!;
+                const at = screenOf(node.id);
+                const isSelected = node.id === selected?.id;
+                const isMatch = matched.includes(node.id);
+                const dimmed = scene.query && !isMatch && node.kind === "element";
+                const name = node.kind === "element" ? `<${node.label}>` : `“${node.label}”`;
+                return (
+                  <motion.g
+                    key={node.id}
+                    role="button"
+                    tabIndex={spot.visible ? 0 : -1}
+                    aria-label={`Inspect ${name}`}
+                    aria-pressed={isSelected}
+                    className="cursor-pointer outline-none"
+                    style={{ pointerEvents: spot.visible ? "auto" : "none" }}
+                    onClick={() => select(isSelected ? null : node.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        select(isSelected ? null : node.id);
+                      }
+                    }}
+                    initial={false}
+                    animate={{ x: at.x, y: spot.visible ? at.y : at.y - DROP, opacity: !spot.visible ? 0 : dimmed ? 0.4 : 1 }}
+                    transition={stageSpring}
+                  >
+                    {node.kind === "element" ? (
+                      <ElementBlock
+                        label={node.label}
+                        selector={scene.attributes ? selectorOf(node.attrs) : ""}
+                        selected={isSelected}
+                        matched={isMatch}
+                      />
+                    ) : (
+                      <TextChip label={node.label} selected={isSelected} />
+                    )}
+                    {unclosed.includes(node.id) && scene.elements === "tree" && spot.visible && <RepairBadge lens={lens} />}
+                  </motion.g>
+                );
+              })}
+            </motion.g>
+          </svg>
+        </div>
       </div>
     </MotionConfig>
   );
 }
 
-function Floor({ depth, gap, showLabel }: { depth: number; gap: number; showLabel: boolean }) {
-  const onFloor = nodes.filter((n) => n.depth === depth).sort(depthOrder);
-  const childrenBelow = nodes.filter((n) => n.depth === depth + 1);
-  const labelAt = project(span.max, 0);
-
+function Floor({ depth, gap, showLabel, lens }: { depth: number; gap: number; showLabel: boolean; lens: Lens }) {
+  const labelAt = project(HALF_SPAN, 0);
   return (
     <motion.g initial={false} animate={{ y: depth * gap }} transition={stageSpring}>
       <polygon points={toPoints(floorCorners)} fill="none" stroke="var(--ink)" strokeOpacity={0.35} strokeWidth={1} strokeDasharray="4 4" />
-
-      {/* Branches on this floor run from each parent to the spot right above each child. */}
-      {childrenBelow.map((child) => {
-        const parent = byId.get(child.parentId!)!;
-        const a = project(uOf(parent), 0);
-        const b = project(uOf(child), 0);
-        return <line key={child.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--cobalt)" strokeWidth={1.5} />;
-      })}
-
-      {/* Drop lines from the floor above down to each node; they stretch as floors spread apart. */}
-      {onFloor
-        .filter((n) => n.parentId)
-        .map((n) => (
-          <DropLine key={n.id} from={project(uOf(n), 0, topOf(n))} length={gap - topOf(n)} />
-        ))}
-
-      {onFloor.map((n) => (n.kind === "element" ? <ElementBlock key={n.id} node={n} /> : <TextChip key={n.id} node={n} />))}
-
       <motion.g initial={false} animate={{ opacity: showLabel ? 1 : 0 }} transition={stageSpring}>
         <line x1={labelAt.x + 8} y1={labelAt.y} x2={labelAt.x + 30} y2={labelAt.y} stroke="var(--ink)" strokeWidth={1.5} />
         <text x={labelAt.x + 36} y={labelAt.y + 3.5} fontSize={10} fontFamily="var(--font-jetbrains-mono)" fill="var(--ink)" letterSpacing="0.08em">
-          DEPTH {depth}
+          {lens === "vibe" ? `GEN ${depth + 1}` : `DEPTH ${depth}`}
         </text>
       </motion.g>
     </motion.g>
   );
 }
 
-// A vertical line of 1 unit, scaled up to the current gap so it stays a pure transform animation.
-function DropLine({ from, length }: { from: Point; length: number }) {
+// --- The raw markup, lying flat on the middle floor -------------------------------------------
+
+const SHEET = { charWidth: 6.7, tokenGap: 10, lineHeight: 21, margin: 12 }; // charWidth: 10px JetBrains Mono, measured
+
+const tokenStyle = {
+  start: { stroke: "var(--cobalt)", text: "var(--cobalt)", dash: undefined },
+  end: { stroke: "var(--ink)", text: "var(--ink)", dash: undefined },
+  text: { stroke: "var(--ink)", text: "var(--ink)", dash: "3 2" },
+} as const;
+
+function layoutSheet(tokens: Token[]) {
+  let u = 0;
+  let line = 0;
+  const placed = tokens.map((t) => {
+    const width = t.value.length * SHEET.charWidth;
+    const item = { ...t, u, line, width };
+    u += width + SHEET.tokenGap;
+    if (t.lineBreakAfter) {
+      u = 0;
+      line++;
+    }
+    return item;
+  });
+  const lines = Math.max(...placed.map((t) => t.line)) + 1;
+  const widest = Math.max(...placed.map((t) => t.u + t.width));
+  return { placed, lines, widest };
+}
+
+function MarkupSheet({ tokens, mode, at }: { tokens: Token[]; mode: DomScene["sheet"]; at: number }) {
+  const { placed, lines, widest } = layoutSheet(tokens);
+  const u0 = -widest / 2;
+  const v0 = -((lines - 1) * SHEET.lineHeight) / 2;
+  const m = SHEET.margin;
+  const corner = (u: number, v: number) => project(u, v, 1);
+  const vEnd = v0 + (lines - 1) * SHEET.lineHeight;
+  const outline = [corner(u0 - m, v0 - m), corner(u0 + widest + m, v0 - m), corner(u0 + widest + m, vEnd + m), corner(u0 - m, vEnd + m)];
+  const boxed = mode === "tokens";
+
   return (
-    <motion.rect
-      x={from.x - 0.75}
-      y={from.y - 1}
-      width={1.5}
-      height={1}
-      fill="var(--cobalt)"
-      // Grow upward from the node: Motion owns transform-origin, so set it through originY, not CSS.
-      style={{ transformBox: "fill-box", originY: 1 }}
+    <motion.g
       initial={false}
-      animate={{ scaleY: length }}
+      animate={{ y: at, opacity: mode === "none" ? 0 : 1 }}
       transition={stageSpring}
-    />
+      style={{ pointerEvents: "none" }}
+      aria-hidden
+    >
+      <polygon points={toPoints(outline)} fill="var(--paper)" stroke="var(--ink)" strokeWidth={1.25} />
+      {placed.map((t, i) => {
+        const v = v0 + t.line * SHEET.lineHeight;
+        const style = tokenStyle[t.kind];
+        return (
+          <g key={i}>
+            <motion.polygon
+              points={toPoints([corner(u0 + t.u - 2, v - 7), corner(u0 + t.u + t.width + 2, v - 7), corner(u0 + t.u + t.width + 2, v + 7), corner(u0 + t.u - 2, v + 7)])}
+              fill="none"
+              stroke={style.stroke}
+              strokeWidth={1.25}
+              strokeDasharray={style.dash}
+              initial={false}
+              animate={{ opacity: boxed ? 1 : 0 }}
+              transition={{ duration: 0.3, delay: boxed ? i * 0.03 : 0 }}
+            />
+            <text transform={flatOnFloor(corner(u0 + t.u, v))} dominantBaseline="central" fontSize={10} fontFamily="var(--font-jetbrains-mono)" fill={boxed ? style.text : "var(--ink)"}>
+              {t.value}
+            </text>
+          </g>
+        );
+      })}
+    </motion.g>
   );
 }
 
-function ElementBlock({ node }: { node: PlacedNode }) {
-  const u = uOf(node);
+// --- Node artwork, drawn at the origin; the caller positions it -----------------------------
+
+// Attributes as the selector that would find them: { id: "list" } → "#list", { class: "a b" } → ".a.b".
+function selectorOf(attrs: PlacedNode["attrs"]) {
+  const classes = (attrs.class ?? "").split(/\s+/).filter(Boolean).map((c) => `.${c}`).join("");
+  return `${attrs.id ? `#${attrs.id}` : ""}${classes}`;
+}
+
+type ElementBlockProps = { label: string; selector: string; selected: boolean; matched: boolean };
+
+function ElementBlock({ label, selector, selected, matched }: ElementBlockProps) {
   const { half: b, height: h } = BLOCK;
-  const at = (du: number, dv: number, z: number) => project(u + du, dv, z);
+  const at = (du: number, dv: number, z: number) => project(du, dv, z);
+  const face = { stroke: "var(--ink)", strokeWidth: 1.25, strokeLinejoin: "round" as const };
+  const lid = selected
+    ? { ...face, stroke: "var(--cobalt-bright)", strokeWidth: 2.5 }
+    : matched
+      ? { ...face, stroke: "var(--terminal)", strokeWidth: 2.5 }
+      : face;
 
   return (
     <g>
-      {/* Two visible sides (facing down-left and down-right), then the lid with the tag name on it. */}
-      <polygon points={toPoints([at(-b, -b, 0), at(-b, b, 0), at(-b, b, h), at(-b, -b, h)])} fill="var(--cobalt)" fillOpacity={0.32} stroke="var(--ink)" strokeWidth={1.25} strokeLinejoin="round" />
-      <polygon points={toPoints([at(-b, b, 0), at(b, b, 0), at(b, b, h), at(-b, b, h)])} fill="var(--cobalt)" fillOpacity={0.16} stroke="var(--ink)" strokeWidth={1.25} strokeLinejoin="round" />
-      <polygon points={toPoints([at(-b, -b, h), at(b, -b, h), at(b, b, h), at(-b, b, h)])} fill="var(--paper)" stroke="var(--ink)" strokeWidth={1.25} strokeLinejoin="round" />
-      <text
-        transform={flatOnFloor(at(0, 0, h))}
+      {/* Two visible sides, then the lid with the tag name on it. */}
+      <polygon points={toPoints([at(-b, -b, 0), at(-b, b, 0), at(-b, b, h), at(-b, -b, h)])} fill="var(--cobalt)" fillOpacity={0.32} {...face} />
+      <polygon points={toPoints([at(-b, b, 0), at(b, b, 0), at(b, b, h), at(-b, b, h)])} fill="var(--cobalt)" fillOpacity={0.16} {...face} />
+      <polygon points={toPoints([at(-b, -b, h), at(b, -b, h), at(b, b, h), at(-b, b, h)])} fill={selected ? "var(--tray)" : "var(--paper)"} {...lid} />
+      <motion.text
+        transform={flatOnFloor(at(0, selector ? -5 : 0, h))}
         textAnchor="middle"
         dominantBaseline="central"
         fontSize={10}
@@ -144,36 +338,83 @@ function ElementBlock({ node }: { node: PlacedNode }) {
         fontFamily="var(--font-jetbrains-mono)"
         fill="var(--cobalt)"
       >
-        {node.label}
+        {label}
+      </motion.text>
+      {/* Its id and class, written on the lid the way a selector would ask for them. */}
+      <AnimatePresence>
+        {selector && (
+          <motion.text
+            transform={flatOnFloor(at(0, 8, h))}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={selector.length > 7 ? 6 : 7.5}
+            fontFamily="var(--font-jetbrains-mono)"
+            fill="var(--ink)"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={stageSpring}
+          >
+            {selector}
+          </motion.text>
+        )}
+      </AnimatePresence>
+    </g>
+  );
+}
+
+function TextChip({ label, selected }: { label: string; selected: boolean }) {
+  const { halfU, halfV, height } = CHIP;
+  const at = (du: number, dv: number) => project(du, dv, height);
+  return (
+    <g>
+      <polygon
+        points={toPoints([at(-halfU, -halfV), at(halfU, -halfV), at(halfU, halfV), at(-halfU, halfV)])}
+        fill={selected ? "var(--tray)" : "var(--paper)"}
+        stroke={selected ? "var(--cobalt-bright)" : "var(--ink)"}
+        strokeWidth={selected ? 2 : 1}
+        strokeDasharray={selected ? undefined : "3 2"}
+      />
+      <text transform={flatOnFloor(at(0, 0))} textAnchor="middle" dominantBaseline="central" fontSize={9} fontFamily="var(--font-jetbrains-mono)" fill="var(--ink)">
+        “{label}”
       </text>
     </g>
   );
 }
 
-function TextChip({ node }: { node: PlacedNode }) {
-  const u = uOf(node);
-  const { halfU, halfV, height } = CHIP;
-  const at = (du: number, dv: number) => project(u + du, dv, height);
-
+// Upright tag over a node whose closing tag the parser added for us.
+function RepairBadge({ lens }: { lens: Lens }) {
+  const top = project(0, 0, BLOCK.height);
+  const width = 112;
   return (
-    <g>
-      <polygon
-        points={toPoints([at(-halfU, -halfV), at(halfU, -halfV), at(halfU, halfV), at(-halfU, halfV)])}
-        fill="var(--paper)"
-        stroke="var(--ink)"
-        strokeWidth={1}
-        strokeDasharray="3 2"
-      />
-      <text
-        transform={flatOnFloor(at(0, 0))}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize={9}
-        fontFamily="var(--font-jetbrains-mono)"
-        fill="var(--ink)"
-      >
-        “{node.label}”
+    <motion.g initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={stageSpring} style={{ pointerEvents: "none" }}>
+      <line x1={top.x} y1={top.y - 4} x2={top.x} y2={top.y - 14} stroke="var(--signal)" strokeWidth={1.5} />
+      <rect x={top.x - width / 2} y={top.y - 30} width={width} height={16} rx={8} fill="var(--paper)" stroke="var(--signal)" strokeWidth={1.5} />
+      <text x={top.x} y={top.y - 22} textAnchor="middle" dominantBaseline="central" fontSize={9} fontFamily="var(--font-jetbrains-mono)" fill="var(--signal)">
+        {lens === "vibe" ? "closed by the host" : "</li> auto-closed"}
       </text>
-    </g>
+    </motion.g>
+  );
+}
+
+// The query JavaScript ran, and what it found, pinned to the top of the stage.
+function QueryBanner({ shown, count, lens }: { shown: boolean; count: number; lens: Lens }) {
+  const found = lens === "vibe" ? `${count} stepped forward` : `${count} match${count === 1 ? "" : "es"}`;
+  return (
+    <motion.text
+      x={VIEW.x + PAD}
+      y={VIEW.y + PAD + 6}
+      fontSize={11}
+      fontFamily="var(--font-jetbrains-mono)"
+      fill="var(--ink)"
+      initial={false}
+      animate={{ opacity: shown ? 1 : 0 }}
+      transition={stageSpring}
+      style={{ pointerEvents: "none" }}
+      aria-hidden={!shown}
+    >
+      <tspan fill="var(--cobalt)">document.querySelectorAll(&quot;{QUERY}&quot;)</tspan>
+      <tspan fill="var(--terminal)" fontWeight={700}> → {found}</tspan>
+    </motion.text>
   );
 }
