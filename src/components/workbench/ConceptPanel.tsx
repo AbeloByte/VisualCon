@@ -11,17 +11,17 @@ export function withBoldTerms(text: string) {
   );
 }
 
-// The figure's mental model beside its sandbox. The sandbox is passed in, since each figure has its own.
+// After the lesson: the idea in a few sentences, then the reader's turn with the sandbox. The sandbox is passed in, since each figure has its own.
 export function ConceptPanel({ figure, sandbox }: { figure: Figure; sandbox: React.ReactNode }) {
   const lens = useLens();
   return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <section className="flex flex-col gap-8">
       <div>
-        <Label className="mb-2">Meet the concept</Label>
+        <Label className="mb-2">The idea in brief</Label>
         <p className="text-sm leading-relaxed">{withBoldTerms(figure.concept[lens])}</p>
       </div>
-      <div>
-        <Label className="mb-2">Try it yourself · {figure.tryIt.title}</Label>
+      <div id="try-it" className="scroll-mt-4">
+        <Label className="mb-2">Your turn · {figure.tryIt.title}</Label>
         {sandbox}
       </div>
     </section>

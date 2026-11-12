@@ -1,37 +1,56 @@
+import type { StoryStep } from "@/content/types";
 import type { FigureModule } from "@/figures/types";
 import { BenchProvider } from "@/store/BenchProvider";
 import { ActionRail } from "./ActionRail";
 import { ConceptPanel } from "./ConceptPanel";
+import { FigureIntro } from "./FigureIntro";
 import { Hud } from "./Hud";
-import { LensSwitch } from "./LensSwitch";
+import { LessonProgress } from "./LessonProgress";
+import { StoryPanel } from "./StoryPanel";
 import { Sidebar } from "./Sidebar";
-import { StageHeader } from "./StageHeader";
 
-// One figure's bench: index, header + readout, build steps beside the stage, then lens and concept.
+// One figure's page, laid out like an interactive article: the figure rail on the far left, the lesson as
+// the main column you read down, and the machine pinned beside it, reacting to where you are.
+// On a phone the machine sits between the introduction and the lesson, so it's on screen from the start.
 // Knows nothing about any particular figure; everything figure-specific comes in through `figureModule`.
 export function Workbench({ figureModule }: { figureModule: FigureModule }) {
-  const { content: figure, Stage, Sandbox, Readout = Hud } = figureModule;
+  const { content: figure, Stage, Sandbox, Readout = Hud, guided = false } = figureModule;
   const config = { stepIds: figure.steps.map((s) => s.id), openOnStep: figure.openOnStep, screenFromStep: figure.screenFromStep };
 
   return (
-    <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] content-start lg:grid-cols-[240px_minmax(0,1fr)] lg:folded:grid-cols-[64px_minmax(0,1fr)] lg:content-stretch">
-      <Sidebar activeId={figure.id} />
-
-      {/* Keyed by figure so each figure opens on its own fresh bench state. */}
+    <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] content-start lg:grid-cols-[272px_minmax(0,1fr)] lg:folded:grid-cols-[64px_minmax(0,1fr)]">
+      {/* Keyed by figure so each figure opens on its own fresh bench state. The sidebar sits inside it too,
+          so it can show how far through this figure's lesson you are. */}
       <BenchProvider key={figure.id} config={config}>
-        <main className="flex min-w-0 flex-col gap-6 p-4 lg:p-8">
-          <StageHeader figure={figure} readout={<Readout steps={figure.steps} />} />
-
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[180px_minmax(0,1fr)]">
-            <ActionRail steps={figure.steps} onScreenCaption={figure.onScreenCaption} />
-            <Stage />
+        <Sidebar activeId={figure.id} progress={<LessonProgress total={figure.steps.length} />} />
+        {/* The lesson gets a fixed reading width; the machine takes everything else. The last row takes any
+            spare height, so the tall machine beside the lesson never opens gaps between its parts. */}
+        <main className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-x-8 gap-y-8 p-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:p-8 xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+          <div className="lg:col-start-1">
+            <FigureIntro figure={figure} />
           </div>
 
-          <div className="border-t-[1.5px] border-ink/20 pt-4">
-            <LensSwitch />
+          {/* The machine and its live readings span the whole lesson column, pinned as you read. On desktop
+              the column is at least a screen tall: the machine is centred in it and the readings sit at
+              the bottom, so no empty band opens up under them. */}
+          <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+            <div className="flex flex-col gap-3 lg:sticky lg:top-8 lg:min-h-[calc(100dvh-4rem)]">
+              <div className="lg:flex lg:flex-1 lg:flex-col lg:justify-center">
+                <Stage />
+              </div>
+              <Readout steps={figure.steps} />
+            </div>
           </div>
 
-          <div className="border-t-[1.5px] border-ink/20 pt-4">
+          <div className="min-w-0 lg:col-start-1">
+            {guided ? (
+              <StoryPanel steps={figure.steps as StoryStep[]} />
+            ) : (
+              <ActionRail steps={figure.steps} onScreenCaption={figure.onScreenCaption} />
+            )}
+          </div>
+
+          <div className="min-w-0 border-t-[1.5px] border-ink/20 pt-6 lg:col-start-1">
             <ConceptPanel figure={figure} sandbox={<Sandbox initialCode={figure.tryIt.code} />} />
           </div>
         </main>

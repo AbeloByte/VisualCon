@@ -40,7 +40,7 @@ function placed(s: Station) {
 }
 
 // The loop's disc: the same face-plus-underside build as a Slab, but round.
-function Disc({ active, children }: { active: boolean; children: React.ReactNode }) {
+function Disc({ active, dim, children }: { active: boolean; dim: boolean; children: React.ReactNode }) {
   return (
     <>
       <div className="absolute inset-0 rounded-full bg-slab" style={{ transform: `translateZ(${-SLAB_DEPTH}px)` }} />
@@ -50,6 +50,7 @@ function Disc({ active, children }: { active: boolean; children: React.ReactNode
         }`}
       >
         {children}
+        <div className={`pointer-events-none absolute inset-0 bg-paper transition-opacity duration-300 ${dim ? "opacity-75" : "opacity-0"}`} />
       </div>
     </>
   );
@@ -275,6 +276,8 @@ export function LoopStage() {
   const toggleExploded = useBench((s) => s.toggleExploded);
   const { mode, step } = useActiveRun();
   const { id: stepId, machine, focus, note } = step;
+  // In the lesson, the parts the text isn't about step back, so the eye goes where the text points.
+  const spotlight = "spotlight" in step && step.spotlight === true;
   useDemoOnRail();
   const { ref: frameRef, width } = useElementWidth<HTMLDivElement>(MODEL.extent.width);
   const { turn, handlers: turntable } = useTurntable();
@@ -323,6 +326,7 @@ export function LoopStage() {
               {STATION_IDS.map((id, i) => {
                 const s = STATIONS[id];
                 const active = focus.includes(id);
+              const dim = spotlight && !active;
                 return (
                   <motion.div
                     key={id}
@@ -333,11 +337,11 @@ export function LoopStage() {
                     transition={{ ...stageSpring, delay: (exploded ? i : STATION_IDS.length - 1 - i) * 0.04 }}
                   >
                     {s.round ? (
-                      <Disc active={active}>
+                      <Disc active={active} dim={dim}>
                         <StationArt id={id} lens={lens} machine={machine} />
                       </Disc>
                     ) : (
-                      <Slab active={active}>
+                      <Slab active={active} dim={dim}>
                         <StationArt id={id} lens={lens} machine={machine} />
                       </Slab>
                     )}

@@ -12,8 +12,18 @@ export type FigureRef = {
 };
 
 export type FigureSection = {
-  label: string;
+  kicker: string; // where it sits in the track, e.g. "Part 1"
+  name: string; // what the part covers, e.g. "HTML skeleton"
+  tag: "Web" | "HTML" | "CSS" | "JS"; // the part's short name, shown on each of its figures
   figures: FigureRef[];
+};
+
+// A track is one whole course: Foundations now; later ones like Libraries or Frameworks.
+// Track → parts (sections) → figures.
+export type Track = {
+  id: string;
+  title: string;
+  sections: FigureSection[];
 };
 
 export type Reading = { label: string; value: string };
@@ -36,4 +46,18 @@ export type Figure<Step extends BuildStep = BuildStep> = FigureRef & {
   onScreenCaption?: Lensed;
   concept: Lensed; // **double asterisks** mark key terms
   tryIt: { title: string; code: string };
+};
+
+// A guided lesson: the steps are told as a story, one short text at a time, in the order they're written.
+// A question stops the story until the learner answers; the next step explains the answer either way.
+export type Ask = {
+  options: string[];
+  answer: string;
+  right: Lensed; // shown under the question once they pick the answer
+  wrong: Lensed; // shown once they pick anything else
+};
+
+export type StoryStep = BuildStep & {
+  part: string; // the chapter this step belongs to, e.g. "The problem"
+  ask?: Ask;
 };

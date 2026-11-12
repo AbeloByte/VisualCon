@@ -1,6 +1,6 @@
 ﻿@import "tailwindcss";
 
-/* folded: — the bench index is folded into a slim rail (data-sidebar on <html>, set before first paint). */
+/* folded: — the sidebar is folded down to a slim rail of figure numbers (data-sidebar on <html>, set before first paint). */
 @custom-variant folded (&:where([data-sidebar="folded"] *));
 
 /* VisualCon design tokens — technical hardware manual palette */
@@ -66,4 +66,101 @@ body {
   background-color: var(--paper);
   color: var(--ink);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Doodles on the Introduction page: small looping moves, transforms only, and none at all for people who
+   ask for reduced motion. Each class animates one SVG group around its own box. */
+.vc-hop,
+.vc-shadow,
+.vc-blink,
+.vc-lid,
+.vc-wobble {
+  transform-box: fill-box;
+}
+.vc-shadow,
+.vc-blink {
+  transform-origin: center;
+}
+.vc-lid {
+  transform-origin: left bottom;
+}
+.vc-wobble {
+  transform-origin: center bottom;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vc-hop {
+    animation: vc-hop 2.4s ease-in-out infinite;
+  }
+  .vc-shadow {
+    animation: vc-shadow 2.4s ease-in-out infinite;
+  }
+  .vc-blink {
+    animation: vc-blink 4s ease-in-out infinite;
+  }
+  .vc-lid {
+    animation: vc-lid 4.5s ease-in-out infinite;
+  }
+  .vc-wobble {
+    animation: vc-wobble 3s ease-in-out infinite;
+  }
+}
+
+@keyframes vc-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes vc-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scaleX(0.75);
+    opacity: 0.12;
+  }
+}
+@keyframes vc-blink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes vc-lid {
+  0%,
+  55%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  64% {
+    transform: translate(2px, -16px) rotate(-12deg);
+  }
+  74% {
+    transform: translate(2px, -14px) rotate(-10deg);
+  }
+  82% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  86% {
+    transform: translate(0, -3px) rotate(0deg);
+  }
+}
+@keyframes vc-wobble {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-4deg);
+  }
 }
