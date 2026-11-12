@@ -59,5 +59,6 @@ export type Ask = {
 
 export type StoryStep = BuildStep & {
   part: string; // the chapter this step belongs to, e.g. "The problem"
+  short?: string; // a few words for its numbered step pill; the full label otherwise
   ask?: Ask;
 };

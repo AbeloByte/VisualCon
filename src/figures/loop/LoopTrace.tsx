@@ -1,14 +1,19 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { TRY_IT_EVENT } from "@/components/workbench/StoryPanel";
 import { AnimatePresence, motion } from "motion/react";
 import { pill } from "@/components/ui/pill";
 import { useLens } from "@/store/settings";
+import { eventLoop } from "./content";
+import { LoopSandbox } from "./LoopSandbox";
 import { useActiveRun, useRun } from "./runStore";
 import { sourceOf, type Line, type Snapshot } from "./sim";
 
 // The program, running alongside the machine: the line that caused this move is lit, the reason for the
 // move is spelled out under it, and what has printed so far sits at the bottom. Reading code and watching
 // the stage become the same thing. It plays whichever program is active: the demo, or the reader's own.
+// It is also where the reader writes their own: Edit turns it into the sandbox, right under the machine.
 
 // Highlights use a ring (a box-shadow), not padding, so lit code keeps its exact spacing.
 // Lane tints, so a lit callback matches the queue it came from.
@@ -114,10 +119,33 @@ export function LoopTrace() {
   const lens = useLens();
   const { mode, program, steps, index, step, go, guess } = useActiveRun();
   const backToDemo = useRun((s) => s.backToDemo);
+  const [editing, setEditing] = useState(false);
   const atEnd = index === steps.length - 1;
 
+  // The lesson's last button opens the editor here.
+  useEffect(() => {
+    const open = () => setEditing(true);
+    window.addEventListener(TRY_IT_EVENT, open);
+    return () => window.removeEventListener(TRY_IT_EVENT, open);
+  }, []);
+
+  const editButton = (
+    <button type="button" onClick={() => setEditing(true)} className={pill("off", "px-2.5 py-0.5 text-[11px]")}>
+      ✎ Edit
+    </button>
+  );
+
+  if (editing) {
+    return (
+      <section id="try-it" aria-label="Write your own program" className="scroll-mt-4 rounded-md border-[1.5px] border-cobalt-bright p-3">
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-widest text-cobalt-bright">Your turn · write a program, guess, run it</p>
+        <LoopSandbox initialCode={eventLoop.tryIt.code} onDone={() => setEditing(false)} />
+      </section>
+    );
+  }
+
   return (
-    <section aria-label="The program, step by step" className="rounded-md border-[1.5px] border-ink p-3">
+    <section id="try-it" aria-label="The program, step by step" className="scroll-mt-4 rounded-md border-[1.5px] border-ink p-3">
       {mode === "yours" && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <p className="mr-auto font-mono text-[10px] uppercase tracking-widest text-ink-muted">
@@ -125,6 +153,7 @@ export function LoopTrace() {
             Step {index + 1} of {steps.length} · <span className="text-ink">{step.label}</span>
           </p>
           <div className="flex gap-2">
+            {editButton}
             <button type="button" onClick={() => go(index - 1)} disabled={index === 0} className={pill(index === 0 ? "disabled" : "off")}>
               ◂ Back
             </button>
@@ -135,7 +164,10 @@ export function LoopTrace() {
         </div>
       )}
       {mode === "demo" && (
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-widest text-ink-muted">The program</p>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">The program</p>
+          {editButton}
+        </div>
       )}
 
       <CodeLines program={program} steps={steps} index={index} />

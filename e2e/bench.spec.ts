@@ -234,44 +234,49 @@ test("the event loop lesson explains what it is, builds the machine up, and chec
   const title = lesson.getByRole("heading", { level: 2 });
   const next = lesson.getByRole("button", { name: "Continue ▸" });
   const code = page.getByRole("region", { name: "The program, step by step" });
-  const reading = (label: string) => page.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
+  const console_ = (out: string) => expect(code.getByLabel(`Console: ${out}`)).toBeVisible();
   const machine = (state: RegExp) => expect(page.getByRole("img", { name: state })).toBeAttached();
+
+  // One page, no repeats: no readings strip, no separate sandbox or summary below the lesson.
+  await expect(page.getByLabel("Live readings")).toHaveCount(0);
+  await expect(page.getByText("The idea in brief")).toHaveCount(0);
 
   await expect(title).toHaveText("What is the event loop?"); // it starts by saying what the thing is
   await next.click();
-  await expect(lesson.getByRole("navigation", { name: "Chapters" }).getByRole("button", { name: "The problem" })).toHaveAttribute("aria-current", "step");
+  const pills = lesson.getByRole("navigation", { name: "Lesson steps" });
+  await expect(pills.getByRole("button", { name: /^Step 2: One thing at a time/ })).toHaveAttribute("aria-current", "step");
+  await expect(pills.getByRole("button", { name: /^Step 8:.*answer the check first/ })).toBeDisabled(); // no skipping the check
 
-  await next.click();
   await next.click();
   await expect(title).toHaveText("Plain code runs right away");
   await expect(code.locator('[aria-current="step"]')).toContainText('console.log("A");');
-  await expect(reading("Console")).toHaveText("A");
+  await console_("A");
 
   await next.click();
+  await expect(title).toHaveText("Waiting is handed off");
   await machine(/Timers: cb B\./); // handed to the browser
   await next.click();
-  await expect(title).toHaveText("Finished work waits its turn");
-  await machine(/Timers: empty\. Microtask queue: empty\. Task queue: cb B/); // the timer went off: B waits in line
+  await machine(/Microtask queue: cb C\. Task queue: cb B/); // two lines: promises and timers
 
-  for (let i = 0; i < 4; i++) await next.click();
+  await next.click();
+  await next.click();
   await expect(title).toHaveText("Check: which comes first?");
   await expect(lesson.getByRole("button", { name: "Pick an answer" })).toBeDisabled(); // it asks before it tells
   await lesson.getByRole("button", { name: "B", exact: true }).click();
   await expect(lesson.getByText(/Not quite/)).toBeVisible();
 
   await next.click();
-  await expect(title).toHaveText("Follow-ups go first");
-  await machine(/Call stack: cb C\./);
-  await next.click();
-  await expect(reading("Console")).toHaveText("A D C B");
+  await expect(title).toHaveText("Promises first, then the timer");
+  await console_("A D C B");
 
-  // Chapters jump around the story.
-  await lesson.getByRole("button", { name: "What it is" }).click();
+  // The numbered pills jump around the story.
+  await pills.getByRole("button", { name: /^Step 1:/ }).click();
   await expect(title).toHaveText("What is the event loop?");
 });
 
-test("write a program, guess its order, run it on the bench and see where the guess went wrong", async ({ page }) => {
+test("edit the program under the machine, guess its order, run it and see where the guess went wrong", async ({ page }) => {
   await page.goto("/fig/event-loop");
+  await page.getByRole("button", { name: "✎ Edit" }).click();
   const editor = page.getByRole("textbox", { name: /^Program/ });
   await editor.fill(`setTimeout(() => console.log("T"), 0);\nfetch("/api");`);
   await expect(page.getByText(/Line 2: "fetch/)).toBeVisible(); // says which line it can't run
@@ -283,16 +288,24 @@ test("write a program, guess its order, run it on the bench and see where the gu
   const trace = page.getByRole("region", { name: "The program, step by step" });
   await expect(trace.getByText("Your program")).toBeVisible();
   await expect(trace.getByText(/Step 1 of 7/)).toBeVisible();
-  const reading = (label: string) => page.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
   for (let i = 0; i < 6; i++) await trace.getByRole("button", { name: "Next step ▸" }).click();
   await expect(trace.getByLabel("Console: S M T")).toBeVisible();
-  await expect(reading("Console")).toHaveText("S M T"); // the HUD follows the reader's program too
   await expect(trace.getByLabel(/Your guess: T M S\. 1 of 3 in the right place/)).toBeVisible();
 
   // Going back to the lesson leaves the reader's program.
-  await page.getByRole("region", { name: "Lesson" }).getByRole("button", { name: "Why it matters" }).click();
+  await page.getByRole("region", { name: "Lesson" }).getByRole("button", { name: /^Step 2:/ }).click();
   await expect(trace.getByText("Your program")).toHaveCount(0);
-  await expect(reading("Console")).toHaveText("A D C B");
+  await expect(trace.getByText("The program", { exact: true })).toBeVisible();
+});
+
+test("the lesson's last button opens the editor under the machine", async ({ page }) => {
+  await page.goto("/fig/event-loop");
+  const lesson = page.getByRole("region", { name: "Lesson" });
+  await lesson.getByRole("button", { name: /^Step 7:/ }).click();
+  await lesson.getByRole("button", { name: "C", exact: true }).click(); // the check unlocks the rest
+  await lesson.getByRole("button", { name: /^Step 9:/ }).click();
+  await lesson.getByRole("button", { name: "Your turn ✎" }).click();
+  await expect(page.getByRole("textbox", { name: /^Program/ })).toBeVisible();
 });
 
 test("the event loop machine lifts off its tray to show the wiring", async ({ page }) => {
@@ -306,4 +319,14 @@ test("the event loop machine lifts off its tray to show the wiring", async ({ pa
   await expect(route).toHaveCSS("opacity", "0");
   await page.getByRole("button", { name: "Exploded view" }).click();
   await expect(route).toHaveCSS("opacity", "1");
+});
+
+test("on a phone the lens switch stays in reach while you scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/fig/event-loop");
+  await page.mouse.wheel(0, 1200);
+  const vibe = page.getByRole("radio", { name: "vibe" });
+  await expect(vibe).toBeInViewport();
+  await vibe.click();
+  await expect(vibe).toHaveAttribute("data-state", "on");
 });

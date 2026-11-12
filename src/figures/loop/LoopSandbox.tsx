@@ -65,7 +65,8 @@ function Guess({ values, picked, onPick, onClear }: { values: string[]; picked: 
   );
 }
 
-export function LoopSandbox({ initialCode }: { initialCode: string }) {
+// Lives inside the program panel under the machine: `onDone` closes the editor (after a run, or on Cancel).
+export function LoopSandbox({ initialCode, onDone }: { initialCode: string; onDone?: () => void }) {
   const load = useRun((s) => s.load);
   const [program, setProgram] = useState<Line[] | null>(() => initialProgram(initialCode));
   const [picked, setPicked] = useState<number[]>([]);
@@ -88,6 +89,7 @@ export function LoopSandbox({ initialCode }: { initialCode: string }) {
   const runOnBench = () => {
     if (!program) return;
     load(program, guessed ? picked.map((i) => values[i]) : []);
+    onDone?.();
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.getElementById("loop-stage")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   };
@@ -102,6 +104,11 @@ export function LoopSandbox({ initialCode }: { initialCode: string }) {
             {guessed ? "Run on the bench ▸" : "Run without guessing ▸"}
           </button>
         </>
+      )}
+      {onDone && (
+        <button type="button" onClick={onDone} className="ml-3 mt-3 font-mono text-[11px] text-ink-muted underline hover:text-ink">
+          Cancel
+        </button>
       )}
     </div>
   );

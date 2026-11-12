@@ -14,7 +14,7 @@ import { TrackPanel } from "./TrackPanel";
 //   you're on sits on a soft cobalt card with a ringed stop and how far through its lesson you are.
 //   With the track folded, only that figure stays, so you still see where you are.
 // Desktop, folded sidebar: the line with numbered stops only.
-// Phone: numbered stops across the top.
+// Phone: two rows across the top. The logo and the theme toggle, then the Introduction and numbered stops.
 
 // Each part's colour, after the spec: cobalt for HTML structure, green for running JavaScript.
 const TONE: Record<FigureSection["tag"], { mark: string; text: string }> = {
@@ -139,7 +139,7 @@ function IntroLink({ active }: { active: boolean }) {
       href="/intro"
       aria-label="Introduction: what VisualCon is"
       aria-current={active ? "page" : undefined}
-      className={`group/intro flex shrink-0 items-center gap-3 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cobalt-bright lg:mt-5 lg:-mr-2 lg:rounded-md lg:py-1.5 lg:pr-2 lg:folded:mr-0 lg:folded:rounded-full lg:folded:pr-0 lg:folded:bg-transparent ${
+      className={`group/intro flex shrink-0 items-center gap-3 rounded-full max-lg:order-4 outline-none focus-visible:ring-2 focus-visible:ring-cobalt-bright lg:mt-5 lg:-mr-2 lg:rounded-md lg:py-1.5 lg:pr-2 lg:folded:mr-0 lg:folded:rounded-full lg:folded:pr-0 lg:folded:bg-transparent ${
         active ? "lg:bg-cobalt-bright/10" : "lg:hover:bg-ink/5"
       }`}
     >
@@ -169,18 +169,21 @@ export function Sidebar({ activeId, progress }: { activeId: string; progress?: R
     <aside
       id="figure-rail"
       aria-label="Figures"
-      className="relative z-40 flex items-center gap-3 border-b-[1.5px] border-ink bg-paper px-4 py-2 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:items-stretch lg:overflow-y-auto lg:border-b-0 lg:border-r-[1.5px] lg:px-4 lg:py-4 lg:folded:items-center lg:folded:px-0"
+      className="relative z-40 flex flex-wrap items-center gap-x-3 border-b-[1.5px] border-ink bg-paper px-4 py-2 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:items-stretch lg:overflow-y-auto lg:border-b-0 lg:border-r-[1.5px] lg:flex-nowrap lg:px-4 lg:py-4 lg:folded:items-center lg:folded:px-0"
     >
       <Link
         href="/"
         aria-label="VisualCon home"
-        className="relative flex shrink-0 items-center gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-cobalt-bright lg:px-0.5 lg:folded:px-0"
+        className="relative flex shrink-0 items-center gap-2 rounded-sm max-lg:order-1 outline-none focus-visible:ring-2 focus-visible:ring-cobalt-bright lg:px-0.5 lg:folded:px-0"
       >
         <LogoMark />
-        <span className="hidden whitespace-nowrap text-base font-semibold tracking-tight lg:block lg:folded:hidden">
+        <span className="whitespace-nowrap text-base font-semibold tracking-tight lg:folded:hidden">
           Visual<span className="text-cobalt-bright">Con</span>
         </span>
       </Link>
+
+      {/* Phone: a hairline that ends the first row, so the course path gets a row of its own. */}
+      <span aria-hidden className="-mx-4 my-2 h-[1.5px] w-[calc(100%+2rem)] shrink-0 bg-ink/10 max-lg:order-3 lg:hidden" />
 
       <IntroLink active={activeId === INTRO_ID} />
 
@@ -206,7 +209,7 @@ export function Sidebar({ activeId, progress }: { activeId: string; progress?: R
         </nav>
       </TrackPanel>
 
-      <div className="ml-auto flex items-center gap-1 lg:ml-0 lg:mt-auto lg:justify-between lg:pt-4 lg:folded:flex-col lg:folded:justify-start">
+      <div className="ml-auto flex items-center gap-1 max-lg:order-2 lg:ml-0 lg:mt-auto lg:justify-between lg:pt-4 lg:folded:flex-col lg:folded:justify-start">
         <ThemeToggle />
         <SidebarFold />
       </div>

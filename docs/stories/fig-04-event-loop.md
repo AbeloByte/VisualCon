@@ -1,5 +1,11 @@
 # Fig. 04 · The Event Loop: lesson script
 
+> **Shipped version:** the lesson in the app was later shortened to **9 steps**, merging neighbouring steps
+> and adding a "What is the event loop?" opening (see `src/figures/loop/story.ts`, which is the source of
+> truth): What it is → One thing at a time → Plain code runs right away → Waiting is handed off → A second,
+> faster line → Enter the event loop → Check: which comes first? → Promises first, then the timer → The
+> whole picture. The draft below is kept for the reasoning behind each step.
+
 Draft 2, for review.
 
 **What the learner should understand by the end:** how a browser runs JavaScript, why it's built that way,
