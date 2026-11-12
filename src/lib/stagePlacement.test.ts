@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rightCorner } from "@/components/stage/iso";
 import { PLACEMENT, placeStage, type StageModel } from "./stagePlacement";
 
 const model: StageModel = {
@@ -44,5 +45,19 @@ describe("placeStage", () => {
   it("ignores the on-screen view for models without a monitor", () => {
     const noMonitor: StageModel = { extent: model.extent, collapsed: model.collapsed };
     expect(placeStage(900, { ...collapsed, onScreen: true }, noMonitor)).toEqual(placeStage(900, collapsed, noMonitor));
+  });
+});
+
+describe("rightCorner", () => {
+  it("matches the plain isometric corner when the model isn't turned", () => {
+    const { x, y } = rightCorner(260, 190);
+    expect(x).toBeCloseTo((Math.SQRT1_2 * (260 + 190)) / 2);
+    expect(y).toBeCloseTo(((Math.SQRT1_2 * (190 - 260)) / 2) * 0.5);
+  });
+
+  it("swings with the turntable and comes back", () => {
+    const home = rightCorner(252, 182);
+    expect(rightCorner(252, 182, 30)).not.toEqual(home);
+    expect(rightCorner(252, 182, 0)).toEqual(home);
   });
 });

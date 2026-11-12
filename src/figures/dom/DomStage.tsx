@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion, MotionConfig, useMotionValueEvent } from "motion/react";
 import type { Lens } from "@/content/types";
+import { BenchSwitch } from "@/components/stage/BenchSwitch";
 import { stageSpring } from "@/components/stage/iso";
+import { useTurntable } from "@/components/stage/useTurntable";
 import { flatOnFloor, project, toPoints, type Point } from "@/lib/isoProjection";
 import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
@@ -31,14 +33,15 @@ const PAD = 16;
 
 // The building is sized for the longest list the sandbox allows, so editing never rescales it.
 const HALF_SPAN = ((MAX_LEAVES - 1) / 2) * SLOT + 0.6 * SLOT;
-const floorCorners = [
-  project(-HALF_SPAN, -FLOOR_DEPTH),
-  project(HALF_SPAN, -FLOOR_DEPTH),
-  project(HALF_SPAN, FLOOR_DEPTH),
-  project(-HALF_SPAN, FLOOR_DEPTH),
+const floorCorners = (turn = 0) => [
+  project(-HALF_SPAN, -FLOOR_DEPTH, 0, turn),
+  project(HALF_SPAN, -FLOOR_DEPTH, 0, turn),
+  project(HALF_SPAN, FLOOR_DEPTH, 0, turn),
+  project(-HALF_SPAN, FLOOR_DEPTH, 0, turn),
 ];
-const xs = floorCorners.map((p) => p.x);
-const ys = floorCorners.map((p) => p.y);
+// The view is fixed at the unturned building, so turning never rescales it.
+const xs = floorCorners().map((p) => p.x);
+const ys = floorCorners().map((p) => p.y);
 const VIEW = {
   x: Math.min(...xs) - PAD,
   y: Math.min(...ys) - BLOCK.height - PAD - DROP,
@@ -81,8 +84,15 @@ export function DomStage() {
   const scene = domTree.steps[useBench((s) => s.buildStep)].scene;
   const selectedId = useBench((s) => s.activeLayerId);
   const select = useBench((s) => s.setActiveLayer);
+  const toggleExploded = useBench((s) => s.toggleExploded);
   const list = useShoppingList((s) => s.list);
   const gap = exploded ? GAP.exploded : GAP.collapsed;
+  // Turntable. This stage is drawn by projecting points in JS, so unlike the CSS 3D stages it re-renders
+  // as the angle changes. While turned, moves are instant so the drawing tracks the drag exactly.
+  const { turn: turnValue, handlers: turntable } = useTurntable({ limit: 20 }); // a long building: past ~20° it reads as a column
+  const [turn, setTurn] = useState(0);
+  useMotionValueEvent(turnValue, "change", setTurn);
+  const move = turn ? { duration: 0 } : stageSpring;
 
   const { loaded, tree, unclosed, matched } = useMemo(() => sceneTree(scene, list), [scene, list]);
   const current = useMemo(() => layoutTree(tree), [tree]);
@@ -92,7 +102,7 @@ export function DomStage() {
 
   const screenOf = (id: string, z = 0) => {
     const s = spots.get(id)!;
-    return shift(project(s.u, 0, z), s.depth * gap);
+    return shift(project(s.u, 0, z, turn), s.depth * gap);
   };
   // Upper floors are nearer the camera, so they draw last; within a floor, far (high u) first.
   const drawOrder = [...everyNode].sort((a, b) => {
@@ -114,7 +124,8 @@ export function DomStage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+      {/* A turned building can swing wider than the bench; clip it sideways rather than scroll the page. */}
+      <div className="flex flex-col gap-4 overflow-x-clip xl:flex-row xl:items-start">
         <AnimatePresence>
           {selected && (
             <NodeCard
@@ -128,20 +139,28 @@ export function DomStage() {
           )}
         </AnimatePresence>
 
-        <div className="mx-auto w-full max-w-[600px]">
+        <div className="relative mx-auto w-full max-w-[600px] touch-pan-y" {...turntable}>
+          {/* Empty bench space puts an inspected node back, otherwise spreads or stacks the floors. */}
+          <BenchSwitch
+            model="DOM tree"
+            exploded={exploded}
+            inspecting={!!selected}
+            turnable
+            onToggle={toggleExploded}
+            onPutBack={() => select(null)}
+          />
           <svg
             viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
-            className="h-auto w-full overflow-visible"
+            className="pointer-events-none relative h-auto w-full overflow-visible" // only the nodes take clicks
             role="group"
             aria-label={`DOM tree: ${current.length} nodes on ${LEVELS} levels`}
-            onClick={(e) => e.target === e.currentTarget && select(null)}
           >
             <motion.g initial={false} animate={{ y: exploded ? 0 : RECENTRE }} transition={stageSpring}>
               {Array.from({ length: LEVELS }, (_, depth) => (
-                <Floor key={depth} depth={depth} gap={gap} showLabel={exploded} lens={lens} />
+                <Floor key={depth} depth={depth} gap={gap} showLabel={exploded} lens={lens} turn={turn} />
               ))}
 
-              <MarkupSheet tokens={tokens} mode={scene.sheet} at={ROW.depth * gap} />
+              <MarkupSheet tokens={tokens} mode={scene.sheet} at={ROW.depth * gap} turn={turn} />
               <QueryBanner shown={scene.query} count={matched.length} lens={lens} />
 
               {everyNode
@@ -152,7 +171,7 @@ export function DomStage() {
                   const linked = scene.elements === "tree" && childSpot.visible;
                   // Along the parent's floor to the spot above the child, then straight down to its top.
                   const from = screenOf(child.parentId!);
-                  const corner = shift(project(childSpot.u, 0), parentSpot.depth * gap);
+                  const corner = shift(project(childSpot.u, 0, 0, turn), parentSpot.depth * gap);
                   const to = screenOf(child.id, topOf(child));
                   return (
                     <motion.path
@@ -162,7 +181,7 @@ export function DomStage() {
                       strokeWidth={1.5}
                       initial={false}
                       animate={{ d: `M${from.x},${from.y} L${corner.x},${corner.y} L${to.x},${to.y}`, opacity: linked ? 1 : 0 }}
-                      transition={stageSpring}
+                      transition={move}
                     />
                   );
                 })}
@@ -192,7 +211,7 @@ export function DomStage() {
                     }}
                     initial={false}
                     animate={{ x: at.x, y: spot.visible ? at.y : at.y - DROP, opacity: !spot.visible ? 0 : dimmed ? 0.4 : 1 }}
-                    transition={stageSpring}
+                    transition={move}
                   >
                     {node.kind === "element" ? (
                       <ElementBlock
@@ -200,9 +219,10 @@ export function DomStage() {
                         selector={scene.attributes ? selectorOf(node.attrs) : ""}
                         selected={isSelected}
                         matched={isMatch}
+                        turn={turn}
                       />
                     ) : (
-                      <TextChip label={node.label} selected={isSelected} />
+                      <TextChip label={node.label} selected={isSelected} turn={turn} />
                     )}
                     {unclosed.includes(node.id) && scene.elements === "tree" && spot.visible && <RepairBadge lens={lens} />}
                   </motion.g>
@@ -216,11 +236,13 @@ export function DomStage() {
   );
 }
 
-function Floor({ depth, gap, showLabel, lens }: { depth: number; gap: number; showLabel: boolean; lens: Lens }) {
-  const labelAt = project(HALF_SPAN, 0);
+type FloorProps = { depth: number; gap: number; showLabel: boolean; lens: Lens; turn: number };
+
+function Floor({ depth, gap, showLabel, lens, turn }: FloorProps) {
+  const labelAt = project(HALF_SPAN, 0, 0, turn);
   return (
     <motion.g initial={false} animate={{ y: depth * gap }} transition={stageSpring}>
-      <polygon points={toPoints(floorCorners)} fill="none" stroke="var(--ink)" strokeOpacity={0.35} strokeWidth={1} strokeDasharray="4 4" />
+      <polygon points={toPoints(floorCorners(turn))} fill="none" stroke="var(--ink)" strokeOpacity={0.35} strokeWidth={1} strokeDasharray="4 4" />
       <motion.g initial={false} animate={{ opacity: showLabel ? 1 : 0 }} transition={stageSpring}>
         <line x1={labelAt.x + 8} y1={labelAt.y} x2={labelAt.x + 30} y2={labelAt.y} stroke="var(--ink)" strokeWidth={1.5} />
         <text x={labelAt.x + 36} y={labelAt.y + 3.5} fontSize={10} fontFamily="var(--font-jetbrains-mono)" fill="var(--ink)" letterSpacing="0.08em">
@@ -259,12 +281,12 @@ function layoutSheet(tokens: Token[]) {
   return { placed, lines, widest };
 }
 
-function MarkupSheet({ tokens, mode, at }: { tokens: Token[]; mode: DomScene["sheet"]; at: number }) {
+function MarkupSheet({ tokens, mode, at, turn }: { tokens: Token[]; mode: DomScene["sheet"]; at: number; turn: number }) {
   const { placed, lines, widest } = layoutSheet(tokens);
   const u0 = -widest / 2;
   const v0 = -((lines - 1) * SHEET.lineHeight) / 2;
   const m = SHEET.margin;
-  const corner = (u: number, v: number) => project(u, v, 1);
+  const corner = (u: number, v: number) => project(u, v, 1, turn);
   const vEnd = v0 + (lines - 1) * SHEET.lineHeight;
   const outline = [corner(u0 - m, v0 - m), corner(u0 + widest + m, v0 - m), corner(u0 + widest + m, vEnd + m), corner(u0 - m, vEnd + m)];
   const boxed = mode === "tokens";
@@ -293,7 +315,7 @@ function MarkupSheet({ tokens, mode, at }: { tokens: Token[]; mode: DomScene["sh
               animate={{ opacity: boxed ? 1 : 0 }}
               transition={{ duration: 0.3, delay: boxed ? i * 0.03 : 0 }}
             />
-            <text transform={flatOnFloor(corner(u0 + t.u, v))} dominantBaseline="central" fontSize={10} fontFamily="var(--font-jetbrains-mono)" fill={boxed ? style.text : "var(--ink)"}>
+            <text transform={flatOnFloor(corner(u0 + t.u, v), turn)} dominantBaseline="central" fontSize={10} fontFamily="var(--font-jetbrains-mono)" fill={boxed ? style.text : "var(--ink)"}>
               {t.value}
             </text>
           </g>
@@ -311,11 +333,11 @@ function selectorOf(attrs: PlacedNode["attrs"]) {
   return `${attrs.id ? `#${attrs.id}` : ""}${classes}`;
 }
 
-type ElementBlockProps = { label: string; selector: string; selected: boolean; matched: boolean };
+type ElementBlockProps = { label: string; selector: string; selected: boolean; matched: boolean; turn: number };
 
-function ElementBlock({ label, selector, selected, matched }: ElementBlockProps) {
+function ElementBlock({ label, selector, selected, matched, turn }: ElementBlockProps) {
   const { half: b, height: h } = BLOCK;
-  const at = (du: number, dv: number, z: number) => project(du, dv, z);
+  const at = (du: number, dv: number, z: number) => project(du, dv, z, turn);
   const face = { stroke: "var(--ink)", strokeWidth: 1.25, strokeLinejoin: "round" as const };
   const lid = selected
     ? { ...face, stroke: "var(--cobalt-bright)", strokeWidth: 2.5 }
@@ -330,7 +352,7 @@ function ElementBlock({ label, selector, selected, matched }: ElementBlockProps)
       <polygon points={toPoints([at(-b, b, 0), at(b, b, 0), at(b, b, h), at(-b, b, h)])} fill="var(--cobalt)" fillOpacity={0.16} {...face} />
       <polygon points={toPoints([at(-b, -b, h), at(b, -b, h), at(b, b, h), at(-b, b, h)])} fill={selected ? "var(--tray)" : "var(--paper)"} {...lid} />
       <motion.text
-        transform={flatOnFloor(at(0, selector ? -5 : 0, h))}
+        transform={flatOnFloor(at(0, selector ? -5 : 0, h), turn)}
         textAnchor="middle"
         dominantBaseline="central"
         fontSize={10}
@@ -344,7 +366,7 @@ function ElementBlock({ label, selector, selected, matched }: ElementBlockProps)
       <AnimatePresence>
         {selector && (
           <motion.text
-            transform={flatOnFloor(at(0, 8, h))}
+            transform={flatOnFloor(at(0, 8, h), turn)}
             textAnchor="middle"
             dominantBaseline="central"
             fontSize={selector.length > 7 ? 6 : 7.5}
@@ -363,9 +385,9 @@ function ElementBlock({ label, selector, selected, matched }: ElementBlockProps)
   );
 }
 
-function TextChip({ label, selected }: { label: string; selected: boolean }) {
+function TextChip({ label, selected, turn }: { label: string; selected: boolean; turn: number }) {
   const { halfU, halfV, height } = CHIP;
-  const at = (du: number, dv: number) => project(du, dv, height);
+  const at = (du: number, dv: number) => project(du, dv, height, turn);
   return (
     <g>
       <polygon
@@ -375,7 +397,7 @@ function TextChip({ label, selected }: { label: string; selected: boolean }) {
         strokeWidth={selected ? 2 : 1}
         strokeDasharray={selected ? undefined : "3 2"}
       />
-      <text transform={flatOnFloor(at(0, 0))} textAnchor="middle" dominantBaseline="central" fontSize={9} fontFamily="var(--font-jetbrains-mono)" fill="var(--ink)">
+      <text transform={flatOnFloor(at(0, 0), turn)} textAnchor="middle" dominantBaseline="central" fontSize={9} fontFamily="var(--font-jetbrains-mono)" fill="var(--ink)">
         “{label}”
       </text>
     </g>

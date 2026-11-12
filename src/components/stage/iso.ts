@@ -9,11 +9,15 @@ export const ISO_TILT = { x: 60, z: -45 };
 export const SIN60 = Math.sin(Math.PI / 3);
 const COS60 = 0.5;
 
-// Screen position of a face's right-hand corner, relative to the stage centre, after the tilt.
-export function rightCorner(width: number, height: number) {
+// Screen position of a face's right-hand corner, relative to the stage centre, with the floor turned
+// `turn` degrees from the usual isometric angle (the turntable). Stays the rightmost corner for |turn| < 45.
+export function rightCorner(width: number, height: number, turn = 0) {
+  const angle = ((ISO_TILT.z + turn) * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  // rotateZ(angle) moves the corner (w/2, h/2) within the floor; rotateX(60°) then squashes its depth.
   return {
-    x: (Math.SQRT1_2 * (width + height)) / 2,
-    y: ((Math.SQRT1_2 * (height - width)) / 2) * COS60,
+    x: (width / 2) * cos - (height / 2) * sin,
+    y: ((width / 2) * sin + (height / 2) * cos) * COS60,
   };
 }
 
