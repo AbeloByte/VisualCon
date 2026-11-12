@@ -8,6 +8,8 @@ export type StageModel = {
   collapsed: { top: number; bottom: number };
   // Monitor housing for the on-screen view; omit if the figure has no on-screen view.
   monitor?: { width: number; top: number; height: number; maxScale: number };
+  // A wide model can let itself shrink below PLACEMENT.minScale, so it still fits a phone.
+  minScale?: number;
 };
 
 export type StageView = { exploded: boolean; onScreen: boolean; cardBeside: boolean };
@@ -23,7 +25,8 @@ export const PLACEMENT = {
 };
 
 export function placeStage(width: number, view: StageView, model: StageModel): Placement {
-  const { pad, cardSpace, minScale, maxScale, collapsedZoom } = PLACEMENT;
+  const { pad, cardSpace, maxScale, collapsedZoom } = PLACEMENT;
+  const minScale = model.minScale ?? PLACEMENT.minScale;
   const { extent, collapsed, monitor } = model;
 
   // The frame is always sized for the exploded model, so toggling views never shifts the page below.

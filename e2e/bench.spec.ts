@@ -150,6 +150,7 @@ const turntables = [
   { path: "/fig/browser", bench: /(Explode|Collapse) the browser/, marker: { role: "button", name: "Pixels" } },
   { path: "/fig/dom", bench: /(Explode|Collapse) the DOM tree/, marker: { text: "DEPTH 0" } },
   { path: "/fig/box-model", bench: /(Explode|Collapse) the box model/, marker: { role: "button", name: "content 160×90" } },
+  { path: "/fig/event-loop", bench: /(Explode|Collapse) the event loop/, marker: { text: "callback ready" } },
 ] as const;
 
 for (const { path, bench: benchName, marker } of turntables) {
@@ -209,9 +210,93 @@ test("unknown addresses get the bench's own 404 page", async ({ page }) => {
   await expect(page.getByText("404 · no such figure")).toBeVisible();
 });
 
-test("unbuilt figures point back to the first one", async ({ page }) => {
+test("the event loop runs the script first, then microtasks, then a task: A D C B", async ({ page }) => {
   await page.goto("/fig/event-loop");
-  await expect(page.getByText("On the drawing board")).toBeVisible();
-  await page.getByRole("link", { name: /Open Fig. 01/ }).click();
-  await expect(page).toHaveURL(/\/fig\/browser$/);
+  const reading = (label: string) => page.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
+  const machine = (state: RegExp) => expect(page.getByRole("img", { name: state })).toBeAttached();
+  await expect(reading("Console")).toHaveText("–");
+
+  // The timer's callback waits in the Web APIs, then moves to the task queue a line later.
+  await page.getByRole("button", { name: "setTimeout(B)" }).click();
+  await machine(/Timers: cb B\. Microtask queue: empty\. Task queue: empty/);
+  await page.getByRole("button", { name: 'console.log("D")' }).click();
+  await machine(/Timers: empty\. Microtask queue: cb C\. Task queue: cb B/);
+  await expect(reading("Console")).toHaveText("A D");
+
+  await page.getByRole("button", { name: "Script ends" }).click();
+  await machine(/Call stack: empty\./);
+  await expect(reading("Status")).toHaveText("STACK EMPTY");
+
+  // Microtasks drain before the task runs, even though the timer was set first.
+  await page.getByRole("button", { name: "Run microtask C" }).click();
+  await machine(/Call stack: cb C\./);
+  await expect(reading("Console")).toHaveText("A D C");
+  await page.getByRole("button", { name: "Run task B" }).click();
+  await expect(reading("Console")).toHaveText("A D C B");
+  await expect(reading("Status")).toHaveText("DONE");
+});
+
+test("Next step walks the program: the running line is lit, the moved tile says why", async ({ page }) => {
+  await page.goto("/fig/event-loop");
+  const trace = page.getByRole("region", { name: "The program, step by step" });
+  const next = trace.getByRole("button", { name: "Next step ▸" });
+  const current = trace.locator('[aria-current="step"]');
+
+  await expect(current).toHaveCount(0); // nothing has run yet
+  await next.click();
+  await expect(current).toContainText('console.log("A");');
+  await expect(page.getByText("runs now: prints A")).toBeVisible();
+
+  await next.click();
+  await expect(current).toContainText("setTimeout(");
+  await expect(page.getByText("waits for the timer")).toBeVisible();
+
+  for (let i = 0; i < 4; i++) await next.click(); // .then, log D, script ends, microtask C
+  // The loop is now running C's callback: the lit line is the promise line, not the next one down.
+  await expect(current).toContainText("Promise.resolve().then(");
+  await expect(page.getByText("microtasks go first")).toBeVisible();
+  await expect(trace.getByLabel("Console: A D C")).toBeVisible();
+
+  await next.click();
+  await expect(trace.getByLabel("Console: A D C B")).toBeVisible();
+  await trace.getByRole("button", { name: "↺ Run again" }).click();
+  await expect(trace.getByLabel("Console: nothing yet")).toBeVisible();
+});
+
+test("write a program, guess its order, run it on the bench and see where the guess went wrong", async ({ page }) => {
+  await page.goto("/fig/event-loop");
+  const editor = page.getByRole("textbox", { name: /^Program/ });
+  await editor.fill(`setTimeout(() => console.log("T"), 0);\nfetch("/api");`);
+  await expect(page.getByText(/Line 2: "fetch/)).toBeVisible(); // says which line it can't run
+
+  await editor.fill(`setTimeout(() => console.log("T"), 0);\nqueueMicrotask(() => console.log("M"));\nconsole.log("S");`);
+  for (const v of ["T", "M", "S"]) await page.getByRole("button", { name: `Guess ${v} next` }).click(); // the tempting wrong answer
+  await page.getByRole("button", { name: "Run on the bench ▸" }).click();
+
+  const trace = page.getByRole("region", { name: "The program, step by step" });
+  await expect(trace.getByText("Your program")).toBeVisible();
+  await expect(trace.getByText(/Step 1 of 7/)).toBeVisible();
+  const reading = (label: string) => page.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
+  for (let i = 0; i < 6; i++) await trace.getByRole("button", { name: "Next step ▸" }).click();
+  await expect(trace.getByLabel("Console: S M T")).toBeVisible();
+  await expect(reading("Console")).toHaveText("S M T"); // the HUD follows the reader's program too
+  await expect(trace.getByLabel(/Your guess: T M S\. 1 of 3 in the right place/)).toBeVisible();
+
+  // The rail plays the demo: touching it leaves the reader's program.
+  await page.getByRole("button", { name: "Script ends" }).click();
+  await expect(trace.getByText("Your program")).toHaveCount(0);
+  await expect(reading("Console")).toHaveText("A D");
+});
+
+test("the event loop machine lifts off its tray to show the wiring", async ({ page }) => {
+  await page.goto("/fig/event-loop");
+  // The stage frame: the bench switch's parent. The concept text names the same parts, so look only here.
+  const stage = page.getByRole("button", { name: /(Explode|Collapse) the event loop/ }).locator("..");
+  for (const name of ["Call stack", "Web APIs", "Microtask queue", "Task queue", "Event loop"]) {
+    await expect(stage.getByText(name, { exact: true })).toBeVisible();
+  }
+  const route = stage.getByText("callback ready");
+  await expect(route).toHaveCSS("opacity", "0");
+  await page.getByRole("button", { name: "Exploded view" }).click();
+  await expect(route).toHaveCSS("opacity", "1");
 });

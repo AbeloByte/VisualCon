@@ -16,6 +16,10 @@ describe("placeStage", () => {
     expect(placeStage(100, exploded, model).scale).toBe(PLACEMENT.minScale);
   });
 
+  it("lets a wide model set its own, lower floor", () => {
+    expect(placeStage(100, exploded, { ...model, minScale: 0.4 }).scale).toBe(0.4);
+  });
+
   it("keeps the frame the same height in every view, so the page below never jumps", () => {
     const heights = [exploded, collapsed, { ...collapsed, onScreen: true }].map((v) => placeStage(900, v, model).frameHeight);
     expect(new Set(heights).size).toBe(1);
