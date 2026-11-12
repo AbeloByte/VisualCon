@@ -174,9 +174,13 @@ export function ExplodedBox() {
       <polygon points="120,148 176,176 120,204 64,176" fill="var(--slab)" opacity={0.75} />
 
       {/* The lid, knocked off to one side and still rocking. */}
-      <g className="vc-wobble" transform="translate(252 206) rotate(-14)">
-        <polygon points="0,-18 36,0 0,18 -36,0" fill="var(--tray)" stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" />
-        <polygon points="-36,0 0,18 36,0 36,5 0,23 -36,5" fill="var(--slab)" opacity={0.6} />
+      {/* Placed by the outer group, rocked by the inner one: a CSS animation replaces an element's own
+          transform, so the two can't share an element. */}
+      <g transform="translate(252 206) rotate(-14)">
+        <g className="vc-wobble">
+          <polygon points="0,-18 36,0 0,18 -36,0" fill="var(--tray)" stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" />
+          <polygon points="-36,0 0,18 36,0 36,5 0,23 -36,5" fill="var(--slab)" opacity={0.6} />
+        </g>
       </g>
 
       {/* The insides, floating up out of it, each gently bobbing. */}
