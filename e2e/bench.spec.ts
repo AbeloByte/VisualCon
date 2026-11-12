@@ -38,13 +38,24 @@ test("editing the sandbox re-runs the page", async ({ page }) => {
   await expect(page.getByText(/Can't find a complete <h1>/)).toBeVisible();
 });
 
+test("the DOM tree figure explodes into its floors", async ({ page }) => {
+  await page.goto("/fig/dom");
+  await expect(page.getByRole("img", { name: /DOM tree: 9 nodes on 5 levels/ })).toBeVisible();
+  // Depth labels fade in as a group (label text + leader line) when the floors spread apart.
+  const depthLabel = page.getByText("DEPTH 4").locator("..");
+  await expect(depthLabel).toHaveCSS("opacity", "0");
+
+  await page.getByRole("button", { name: "Exploded view" }).click();
+  await expect(depthLabel).toHaveCSS("opacity", "1");
+});
+
 test("unknown addresses get the bench's own 404 page", async ({ page }) => {
   await page.goto("/fig/not-a-figure");
   await expect(page.getByText("404 · no such figure")).toBeVisible();
 });
 
 test("unbuilt figures point back to the first one", async ({ page }) => {
-  await page.goto("/fig/dom");
+  await page.goto("/fig/box-model");
   await expect(page.getByText("On the drawing board")).toBeVisible();
   await page.getByRole("link", { name: /Open Fig. 01/ }).click();
   await expect(page).toHaveURL(/\/fig\/browser$/);
