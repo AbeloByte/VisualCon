@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { tracks } from "@/content/benchIndex";
 import { pill } from "@/components/ui/pill";
-import { BlackBox, LayerStack, LensDuo, Mascot } from "@/components/intro/Doodles";
+import { BlackBox, LayerStack, LensDuo, Mascot } from "@/components/illustrations";
 import { INTRO_ID, Sidebar } from "@/components/workbench/Sidebar";
 
 // The Introduction: a short guide to VisualCon inside the app, with the sidebar still beside it. Unlike the
