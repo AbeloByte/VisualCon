@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { AnimatePresence, motion, MotionConfig, useTransform, type MotionValue } from "motion/react";
+import { AnimatePresence, m, MotionConfig, useTransform, type MotionValue } from "motion/react";
 import { BenchSwitch } from "@/components/stage/BenchSwitch";
 import { ISO_TILT, liftOnScreen, SLAB_DEPTH, stageSpring } from "@/components/stage/iso";
 import { Slab } from "@/components/stage/Slab";
 import { useElementWidth } from "@/components/stage/useElementWidth";
 import { useTurntable } from "@/components/stage/useTurntable";
 import type { Lens } from "@/content/types";
-import { placeStage, type StageModel } from "@/lib/stagePlacement";
+import { frameHeightCss, placeStage, type StageModel } from "@/lib/stagePlacement";
 import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
 import { LoopTrace } from "./LoopTrace";
@@ -98,7 +98,7 @@ function LaneArt({ lane, tint }: { lane: Station; tint: string }) {
 // A ring with one arrowhead: the loop goes round, and only one way. It turns once per callback it hands over.
 function LoopArt({ ticks }: { ticks: number }) {
   return (
-    <motion.svg
+    <m.svg
       viewBox="-50 -50 100 100"
       className="absolute inset-0 h-full w-full"
       aria-hidden
@@ -109,7 +109,7 @@ function LoopArt({ ticks }: { ticks: number }) {
       <circle r="30" fill="none" className="stroke-ink" strokeWidth="1.5" strokeDasharray="150 39" transform="rotate(-60)" />
       <path d="M 26 -15 l 8 -2 l -1 8" fill="none" className="stroke-ink" strokeWidth="1.5" strokeLinejoin="round" />
       <circle r="4" className="fill-cobalt" />
-    </motion.svg>
+    </m.svg>
   );
 }
 
@@ -138,7 +138,7 @@ function jobsOf(m: Machine) {
 // tile slides across instead of one vanishing and another appearing.
 function JobToken({ job, x, y, z }: { job: Job; x: number; y: number; z: number }) {
   return (
-    <motion.div
+    <m.div
       className="absolute"
       style={{
         width: TOKEN.width,
@@ -161,7 +161,7 @@ function JobToken({ job, x, y, z }: { job: Job; x: number; y: number; z: number 
           {job.label}
         </span>
       </Slab>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -215,16 +215,16 @@ function StationPin({ station, lift, turn, lens }: { station: Station; lift: num
   const left = station.pin.side === "left";
 
   return (
-    <motion.div className="pointer-events-none absolute left-0 top-0" style={{ x, y }}>
-      <motion.div initial={false} animate={{ y: -liftOnScreen(lift) }} transition={stageSpring}>
+    <m.div className="pointer-events-none absolute left-0 top-0" style={{ x, y }}>
+      <m.div initial={false} animate={{ y: -liftOnScreen(lift) }} transition={stageSpring}>
         <div className={`flex items-center ${left ? "-translate-x-full flex-row-reverse" : ""}`}>
           <span className="block h-[1.5px] w-8 -translate-y-1/2 bg-ink" />
           <span className="-translate-y-1/2 whitespace-nowrap rounded-full border-[1.5px] border-ink bg-paper px-2 py-0.5 font-mono text-[10px] uppercase">
             {station.name[lens]}
           </span>
         </div>
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }
 
@@ -237,8 +237,8 @@ function NotePin({ note, machine, lift, turn, lens }: { note: Note; machine: Mac
   if (!spot) return null;
 
   return (
-    <motion.div className="pointer-events-none absolute left-0 top-0" style={{ x, y }}>
-      <motion.div
+    <m.div className="pointer-events-none absolute left-0 top-0" style={{ x, y }}>
+      <m.div
         className="flex -translate-x-1/2 -translate-y-full flex-col items-center"
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
@@ -249,8 +249,8 @@ function NotePin({ note, machine, lift, turn, lens }: { note: Note; machine: Mac
           {note.text[lens]}
         </span>
         <span className="block h-6 w-[1.5px] bg-cobalt-bright" />
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }
 
@@ -279,7 +279,7 @@ export function LoopStage() {
   // In the lesson, the parts the text isn't about step back, so the eye goes where the text points.
   const spotlight = "spotlight" in step && step.spotlight === true;
   useDemoOnRail();
-  const { ref: frameRef, width } = useElementWidth<HTMLDivElement>(MODEL.extent.width);
+  const { ref: frameRef, width, measured } = useElementWidth<HTMLDivElement>(MODEL.extent.width);
   const { turn, handlers: turntable } = useTurntable();
   const rotateZ = useTransform(turn, (t) => ISO_TILT.z + t);
 
@@ -291,18 +291,18 @@ export function LoopStage() {
       <div id="loop-stage" className="flex scroll-mt-4 flex-col gap-3">
         <div
           ref={frameRef}
-          className="relative touch-pan-y overflow-hidden rounded-md" // sideways drags turn the model; vertical ones still scroll
-          style={{ height: placement.frameHeight }}
+          className={`relative touch-pan-y overflow-hidden rounded-md transition-opacity duration-200 ${measured ? "" : "opacity-0"}`} // sideways drags turn the model; vertical ones still scroll
+          style={{ height: frameHeightCss(MODEL) }}
           {...turntable}
         >
           <BenchSwitch model="event loop" exploded={exploded} turnable onToggle={toggleExploded} />
-          <motion.div
+          <m.div
             className="pointer-events-none absolute left-0 top-0"
             initial={false}
             animate={{ x: placement.x, y: placement.y, scale: placement.scale }}
             transition={stageSpring}
           >
-            <motion.div
+            <m.div
               className="absolute"
               role="img"
               aria-label={describe(machine)}
@@ -328,7 +328,7 @@ export function LoopStage() {
                 const active = focus.includes(id);
               const dim = spotlight && !active;
                 return (
-                  <motion.div
+                  <m.div
                     key={id}
                     className="absolute"
                     style={{ ...placed(s), transformStyle: "preserve-3d" }}
@@ -345,7 +345,7 @@ export function LoopStage() {
                         <StationArt id={id} lens={lens} machine={machine} />
                       </Slab>
                     )}
-                  </motion.div>
+                  </m.div>
                 );
               })}
 
@@ -354,7 +354,7 @@ export function LoopStage() {
                   <JobToken key={job.id} job={job} x={spot.x} y={spot.y} z={lift + SLAB_DEPTH + 1 + spot.z} />
                 ))}
               </AnimatePresence>
-            </motion.div>
+            </m.div>
 
             {STATION_IDS.map((id) => (
               <StationPin key={id} station={STATIONS[id]} lift={lift} turn={turn} lens={lens} />
@@ -362,7 +362,7 @@ export function LoopStage() {
             <AnimatePresence>
               {note && <NotePin key={`${mode}-${stepId}-${exploded}`} note={note} machine={machine} lift={lift} turn={turn} lens={lens} />}
             </AnimatePresence>
-          </motion.div>
+          </m.div>
         </div>
         <LoopTrace />
       </div>

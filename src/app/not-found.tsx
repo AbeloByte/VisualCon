@@ -9,8 +9,8 @@ export default function NotFound() {
         <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">404 · no such figure</p>
         <h1 className="mt-2 text-xl font-semibold">This page isn&apos;t on the bench.</h1>
         <p className="mt-2 text-sm leading-relaxed">The link may be old, or the address has a typo.</p>
-        <Link href="/fig/browser" className={pill("off", "mt-5 inline-block")}>
-          Open Fig. 01 · The Browser Chassis
+        <Link href="/fig/trip" className={pill("off", "mt-5 inline-block")}>
+          Open Fig. 00 · The Trip
         </Link>
       </div>
     </main>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { tracks } from "@/content/benchIndex";
-import { isBuilt } from "@/figures/registry";
+import { isBuilt } from "@/figures/built";
 import {
     BlackBox,
     ExplodedBox,
@@ -14,7 +14,7 @@ import { ThemeToggle } from "@/components/workbench/ThemeSwitch";
 // The front door: what VisualCon is, who it's for, how a lesson works, and the course itself, so someone
 // arriving from a shared link knows what they're looking at before they open a figure.
 
-const FIRST = "/fig/browser";
+const FIRST = "/fig/trip";
 
 const AUDIENCE = [
     {
@@ -93,7 +93,7 @@ export default function Home() {
                                     "px-5 py-2 text-sm hover:border-cobalt hover:bg-cobalt",
                                 )}
                             >
-                                Start with Fig. 01 →
+                                Start with Fig. 00 →
                             </Link>
                             <a
                                 href="#course"
@@ -298,7 +298,7 @@ export default function Home() {
                                 "px-5 py-2 text-sm hover:border-cobalt hover:bg-cobalt",
                             )}
                         >
-                            Start with Fig. 01 →
+                            Start with Fig. 00 →
                         </Link>
                         <Mascot say="let's go!" size={72} />
                     </div>

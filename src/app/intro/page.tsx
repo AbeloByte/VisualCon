@@ -223,8 +223,8 @@ export default function IntroPage() {
               Go in order: each figure assumes the ones before it. It takes a few minutes each, and you can leave and come back.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link href="/fig/browser" className={pill("on", "px-5 py-2 text-sm hover:border-cobalt hover:bg-cobalt")}>
-                Start with Fig. 01 · The Browser Chassis →
+              <Link href="/fig/trip" className={pill("on", "px-5 py-2 text-sm hover:border-cobalt hover:bg-cobalt")}>
+                Start with Fig. 00 · The Trip →
               </Link>
             </div>
           </Section>

@@ -4,7 +4,7 @@ export function StepNumber({ n }: { n: number }) {
   return (
     <span
       aria-hidden
-      className="mr-1.5 inline-grid size-4 place-items-center rounded-full border-[1.5px] border-current text-[9px] font-bold leading-none"
+      className="mr-1.5 inline-grid h-4 min-w-4 place-items-center rounded-full px-[3px] border-[1.5px] border-current text-[9px] font-bold leading-none"
     >
       {n}
     </span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { AnimatePresence, m, MotionConfig } from "motion/react";
 import { BenchSwitch } from "@/components/stage/BenchSwitch";
 import { FACE, ISO_TILT, stageSpring } from "@/components/stage/iso";
 import { LayerCard } from "@/components/stage/LayerCard";
@@ -10,7 +10,7 @@ import { Slab } from "@/components/stage/Slab";
 import { useElementWidth } from "@/components/stage/useElementWidth";
 import { useTurntable } from "@/components/stage/useTurntable";
 import { useInspection } from "@/components/stage/useInspection";
-import { placeStage, type StageModel } from "@/lib/stagePlacement";
+import { frameHeightCss, placeStage, type StageModel } from "@/lib/stagePlacement";
 import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
 import { browserChassis } from "./content";
@@ -40,7 +40,7 @@ export function BrowserStage() {
   const setActiveLayer = useBench((s) => s.setActiveLayer);
   const pulse = useBench((s) => s.pulse);
   const toggleExploded = useBench((s) => s.toggleExploded);
-  const { ref: frameRef, width } = useElementWidth<HTMLDivElement>(MODEL.extent.width);
+  const { ref: frameRef, width, measured } = useElementWidth<HTMLDivElement>(MODEL.extent.width);
   const { turn, handlers: turntable } = useTurntable({ enabled: !onScreen });
 
   const built = step.layers;
@@ -58,8 +58,8 @@ export function BrowserStage() {
       <div className="relative">
         <div
           ref={frameRef}
-          className="relative touch-pan-y overflow-hidden rounded-md" // sideways drags turn the model; vertical ones scroll
-          style={{ height: placement.frameHeight }}
+          className={`relative touch-pan-y overflow-hidden rounded-md transition-opacity duration-200 ${measured ? "" : "opacity-0"}`} // sideways drags turn the model; vertical ones scroll
+          style={{ height: frameHeightCss(MODEL) }}
           {...turntable}
         >
           {/* Empty bench space puts an inspected layer back, otherwise explodes or collapses the stack. */}
@@ -74,7 +74,7 @@ export function BrowserStage() {
           />
 
           {/* Stage centre; everything is positioned from this point. Only the layers themselves take clicks. */}
-          <motion.div
+          <m.div
             className="pointer-events-none absolute left-0 top-0"
             initial={false}
             animate={{ x: placement.x, y: placement.y, scale: placement.scale }}
@@ -83,7 +83,7 @@ export function BrowserStage() {
             <MonitorHousing screen={FACE} visible={onScreen} />
 
             {/* The isometric stage. On screen, the camera swings round to look straight at the page. */}
-            <motion.div
+            <m.div
               className="absolute"
               style={{ width: FACE.width, height: FACE.height, left: -FACE.width / 2, top: -FACE.height / 2, transformStyle: "preserve-3d" }}
               initial={false}
@@ -91,7 +91,7 @@ export function BrowserStage() {
               transition={{ ...stageSpring, duration: 0.9 }}
             >
               {/* Turntable: an extra turn in the floor's own plane, on top of the isometric camera. */}
-              <motion.div className="absolute inset-0" style={{ rotateZ: turn, transformStyle: "preserve-3d" }}>
+              <m.div className="absolute inset-0" style={{ rotateZ: turn, transformStyle: "preserve-3d" }}>
                 <div
                   className={`absolute transition-opacity duration-300 ${onScreen ? "opacity-0" : ""}`}
                   style={{ inset: TRAY.inset, transform: `translateZ(${TRAY.z}px)`, transformStyle: "preserve-3d" }}
@@ -102,7 +102,7 @@ export function BrowserStage() {
                 <UrlRequest sending={step.id === "type-url"} drop={DROP} />
 
                 {layers.map(({ id, Art }, i) => (
-                  <motion.div
+                  <m.div
                     key={id}
                     className={`absolute inset-0 ${i < built && !onScreen ? "pointer-events-auto" : "pointer-events-none"}`}
                     style={{ transformStyle: "preserve-3d" }}
@@ -119,10 +119,10 @@ export function BrowserStage() {
                     >
                       <Art />
                     </Slab>
-                  </motion.div>
+                  </m.div>
                 ))}
-              </motion.div>
-            </motion.div>
+              </m.div>
+            </m.div>
 
             <LayerLabels
               layers={layers}
@@ -136,7 +136,7 @@ export function BrowserStage() {
               lens={lens}
               onSelect={setActiveLayer}
             />
-          </motion.div>
+          </m.div>
         </div>
 
         {/* Outside the clipped frame so a tall card can sit below the stage on phones. */}

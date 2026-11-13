@@ -21,6 +21,14 @@ export function rightCorner(width: number, height: number, turn = 0) {
   };
 }
 
+// Where a floor point at height z lands on screen, from the stage centre, with the floor turned `turn`
+// degrees from the usual isometric angle. Same maths as the CSS: rotateZ, then rotateX(60°).
+export function project(x: number, y: number, z: number, turn = 0) {
+  const angle = ((ISO_TILT.z + turn) * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return { x: x * cos - y * sin, y: (x * sin + y * cos) * COS60 - z * SIN60 };
+}
+
 // How far up the screen a point at height z above the floor appears.
 export const liftOnScreen = (z: number) => z * SIN60;
 

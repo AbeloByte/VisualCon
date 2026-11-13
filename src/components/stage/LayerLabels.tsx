@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { motion, useMotionValue, type MotionValue } from "motion/react";
+import { m, useMotionValue, type MotionValue } from "motion/react";
 import type { Lens, Lensed } from "@/content/types";
 import { liftOnScreen, rightCorner, stageSpring } from "./iso";
 import type { StageLayer } from "./types";
@@ -56,8 +56,8 @@ function Pin({ label, face, lift, turn, visible, active, delay, onClick }: PinPr
 
   return (
     // Outer: follows the turntable frame by frame. Inner: springs between steps and views.
-    <motion.div className="pointer-events-none absolute left-0 top-0" style={swing}>
-      <motion.div
+    <m.div className="pointer-events-none absolute left-0 top-0" style={swing}>
+      <m.div
         className="flex items-center"
         initial={false}
         animate={{ x: home.x, y: home.y - lift, opacity: visible ? 1 : 0 }}
@@ -75,8 +75,8 @@ function Pin({ label, face, lift, turn, visible, active, delay, onClick }: PinPr
         >
           {label}
         </button>
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }
 

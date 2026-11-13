@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { stageSpring } from "./iso";
 
 export const BEZEL = 14;
@@ -21,7 +21,7 @@ export function monitorFor(screen: { width: number; height: number }) {
 export function MonitorHousing({ screen, visible }: { screen: { width: number; height: number }; visible: boolean }) {
   const monitor = monitorFor(screen);
   return (
-    <motion.div
+    <m.div
       aria-hidden
       className="pointer-events-none absolute"
       style={{ left: -monitor.width / 2, top: -monitor.top, width: monitor.width }}
@@ -32,6 +32,6 @@ export function MonitorHousing({ screen, visible }: { screen: { width: number; h
       <div className="rounded-xl bg-slab" style={{ height: screen.height + 2 * BEZEL }} />
       <div className="mx-auto bg-slab" style={{ width: NECK.width, height: NECK.height }} />
       <div className="mx-auto rounded-full bg-slab" style={{ width: BASE.width, height: BASE.height }} />
-    </motion.div>
+    </m.div>
   );
 }

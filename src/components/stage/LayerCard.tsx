@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import type { Lens } from "@/content/types";
 import { pill } from "@/components/ui/pill";
 import { FACE } from "./iso";
@@ -42,7 +42,7 @@ export function LayerCard({
   }, [beside]);
 
   return (
-    <motion.section
+    <m.section
       ref={cardRef}
       role="dialog"
       aria-label={`${layer.label[lens]} layer`}
@@ -77,7 +77,7 @@ export function LayerCard({
       </header>
 
       {/* Same artwork as the stage face, laid flat. Keyed so it re-mounts (and fades) on each step. */}
-      <motion.div
+      <m.div
         key={layer.id}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -88,7 +88,7 @@ export function LayerCard({
         <div className="absolute left-0 top-0 origin-top-left" style={{ width: ART_W, height: ART_H, transform: `scale(${ART_SCALE})` }}>
           <Art />
         </div>
-      </motion.div>
+      </m.div>
 
       <h3 className="mt-3 text-base font-semibold">{layer.title[lens]}</h3>
       <p className="mt-1 text-sm leading-relaxed">{layer.about[lens]}</p>
@@ -104,6 +104,6 @@ export function LayerCard({
           Up a layer →
         </button>
       </footer>
-    </motion.section>
+    </m.section>
   );
 }
