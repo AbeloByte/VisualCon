@@ -25,8 +25,8 @@ export default function BenchError({ error, retry }: { error: unknown; retry: ()
           <button type="button" onClick={retry} className={pill("on")}>
             Run it again
           </button>
-          <Link href="/fig/browser" className={pill()}>
-            Fig. 01 · The Browser Chassis
+          <Link href="/fig/trip" className={pill()}>
+            Fig. 00 · The Trip
           </Link>
         </div>
       </div>

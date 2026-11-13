@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { TRY_IT_EVENT } from "@/components/workbench/StoryPanel";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { pill } from "@/components/ui/pill";
 import { useLens } from "@/store/settings";
 import { eventLoop } from "./content";
@@ -71,7 +71,7 @@ function Console({ output }: { output: string[] }) {
       {output.length === 0 && <span className="font-mono text-xs text-ink-muted">nothing yet</span>}
       <AnimatePresence initial={false}>
         {output.map((v, i) => (
-          <motion.span
+          <m.span
             key={`${i}-${v}`}
             className={`rounded border-[1.5px] px-1.5 font-mono text-xs font-bold ${
               i === output.length - 1 ? "border-terminal bg-terminal/15 text-terminal" : "border-ink"
@@ -81,7 +81,7 @@ function Console({ output }: { output: string[] }) {
             exit={{ opacity: 0 }}
           >
             {v}
-          </motion.span>
+          </m.span>
         ))}
       </AnimatePresence>
     </div>

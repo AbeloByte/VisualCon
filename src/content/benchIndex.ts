@@ -8,7 +8,10 @@ const foundations: FigureSection[] = [
     kicker: "Intro",
     name: "Start here",
     tag: "Web",
-    figures: [{ id: "browser", number: "01", title: "The Browser Chassis", subtitle: "url in, pixels out" }],
+    figures: [
+      { id: "trip", number: "00", title: "The Trip", subtitle: "how a page reaches you" },
+      { id: "browser", number: "01", title: "The Browser Chassis", subtitle: "url in, pixels out" },
+    ],
   },
   {
     kicker: "Part 1",

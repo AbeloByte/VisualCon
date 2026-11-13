@@ -35,7 +35,8 @@ export function Workbench({ figureModule }: { figureModule: FigureModule }) {
               the bottom, so no empty band opens up under them. */}
           <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
             <div className="flex flex-col gap-3 lg:sticky lg:top-8 lg:min-h-[calc(100dvh-4rem)]">
-              <div className="lg:flex lg:flex-1 lg:flex-col lg:justify-center">
+              {/* A size container: stages size their frame from its width in CSS, so it never jumps. */}
+              <div className="@container lg:flex lg:flex-1 lg:flex-col lg:justify-center">
                 <Stage />
               </div>
               {!noReadout && <Readout steps={figure.steps} />}

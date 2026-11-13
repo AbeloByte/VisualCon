@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { trackOf } from "@/content/benchIndex";
 import type { FigureRef, FigureSection } from "@/content/types";
-import { isBuilt } from "@/figures/registry";
+import { isBuilt } from "@/figures/built";
 import { LogoMark } from "@/components/brand/Logo";
 import { SidebarFold } from "./SidebarFold";
 import { ThemeToggle } from "./ThemeSwitch";

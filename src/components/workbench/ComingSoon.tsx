@@ -22,10 +22,10 @@ export function ComingSoon({ figure }: { figure: FigureRef }) {
               This bench isn&apos;t built yet. Start with the browser chassis: everything here builds on it.
             </p>
             <Link
-              href="/fig/browser"
+              href="/fig/trip"
               className={pill("off", "mt-5 inline-block")}
             >
-              Open Fig. 01 · The Browser Chassis
+              Open Fig. 00 · The Trip
             </Link>
           </div>
         </div>

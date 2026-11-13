@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type { Lens, StoryStep } from "@/content/types";
 import { pill } from "@/components/ui/pill";
 import { StepNumber } from "@/components/ui/StepNumber";
@@ -135,7 +135,7 @@ export function StoryPanel({ steps }: { steps: StoryStep[] }) {
 
       <div className="rounded-md border-[1.5px] border-ink bg-paper p-4">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div
+          <m.div
             key={`${step.id}-${lens}`}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -150,7 +150,7 @@ export function StoryPanel({ steps }: { steps: StoryStep[] }) {
             {step.ask && (
               <Question step={step} lens={lens} picked={answers[step.id]} onPick={(o) => setAnswers((a) => ({ ...a, [step.id]: o }))} />
             )}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
 
         <div className="mt-4 flex items-center gap-2">

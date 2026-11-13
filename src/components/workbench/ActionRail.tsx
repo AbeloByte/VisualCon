@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type { BuildStep, Lensed } from "@/content/types";
 import { pill } from "@/components/ui/pill";
 import { StepNumber } from "@/components/ui/StepNumber";
@@ -92,7 +92,7 @@ function Caption({ steps, onScreenCaption }: ActionRailProps) {
   return (
     <div className="min-h-[4.5rem] rounded-md border-[1.5px] border-ink bg-paper p-3" aria-live="polite">
       <AnimatePresence mode="wait" initial={false}>
-        <motion.p
+        <m.p
           key={caption.key}
           className="text-sm leading-relaxed"
           initial={{ opacity: 0, y: 4 }}
@@ -101,7 +101,7 @@ function Caption({ steps, onScreenCaption }: ActionRailProps) {
           transition={{ duration: 0.18 }}
         >
           {caption.text}
-        </motion.p>
+        </m.p>
       </AnimatePresence>
     </div>
   );

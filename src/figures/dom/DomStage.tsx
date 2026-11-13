@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion, MotionConfig, useMotionValueEvent } from "motion/react";
+import { AnimatePresence, m, MotionConfig, useMotionValueEvent } from "motion/react";
 import type { Lens } from "@/content/types";
 import { BenchSwitch } from "@/components/stage/BenchSwitch";
 import { stageSpring } from "@/components/stage/iso";
@@ -155,7 +155,7 @@ export function DomStage() {
             role="group"
             aria-label={`DOM tree: ${current.length} nodes on ${LEVELS} levels`}
           >
-            <motion.g initial={false} animate={{ y: exploded ? 0 : RECENTRE }} transition={stageSpring}>
+            <m.g initial={false} animate={{ y: exploded ? 0 : RECENTRE }} transition={stageSpring}>
               {Array.from({ length: LEVELS }, (_, depth) => (
                 <Floor key={depth} depth={depth} gap={gap} showLabel={exploded} lens={lens} turn={turn} />
               ))}
@@ -174,7 +174,7 @@ export function DomStage() {
                   const corner = shift(project(childSpot.u, 0, 0, turn), parentSpot.depth * gap);
                   const to = screenOf(child.id, topOf(child));
                   return (
-                    <motion.path
+                    <m.path
                       key={child.id}
                       fill="none"
                       stroke="var(--cobalt)"
@@ -194,7 +194,7 @@ export function DomStage() {
                 const dimmed = scene.query && !isMatch && node.kind === "element";
                 const name = node.kind === "element" ? `<${node.label}>` : `“${node.label}”`;
                 return (
-                  <motion.g
+                  <m.g
                     key={node.id}
                     role="button"
                     tabIndex={spot.visible ? 0 : -1}
@@ -225,10 +225,10 @@ export function DomStage() {
                       <TextChip label={node.label} selected={isSelected} turn={turn} />
                     )}
                     {unclosed.includes(node.id) && scene.elements === "tree" && spot.visible && <RepairBadge lens={lens} />}
-                  </motion.g>
+                  </m.g>
                 );
               })}
-            </motion.g>
+            </m.g>
           </svg>
         </div>
       </div>
@@ -241,15 +241,15 @@ type FloorProps = { depth: number; gap: number; showLabel: boolean; lens: Lens; 
 function Floor({ depth, gap, showLabel, lens, turn }: FloorProps) {
   const labelAt = project(HALF_SPAN, 0, 0, turn);
   return (
-    <motion.g initial={false} animate={{ y: depth * gap }} transition={stageSpring}>
+    <m.g initial={false} animate={{ y: depth * gap }} transition={stageSpring}>
       <polygon points={toPoints(floorCorners(turn))} fill="none" stroke="var(--ink)" strokeOpacity={0.35} strokeWidth={1} strokeDasharray="4 4" />
-      <motion.g initial={false} animate={{ opacity: showLabel ? 1 : 0 }} transition={stageSpring}>
+      <m.g initial={false} animate={{ opacity: showLabel ? 1 : 0 }} transition={stageSpring}>
         <line x1={labelAt.x + 8} y1={labelAt.y} x2={labelAt.x + 30} y2={labelAt.y} stroke="var(--ink)" strokeWidth={1.5} />
         <text x={labelAt.x + 36} y={labelAt.y + 3.5} fontSize={10} fontFamily="var(--font-jetbrains-mono)" fill="var(--ink)" letterSpacing="0.08em">
           {lens === "vibe" ? `GEN ${depth + 1}` : `DEPTH ${depth}`}
         </text>
-      </motion.g>
-    </motion.g>
+      </m.g>
+    </m.g>
   );
 }
 
@@ -285,14 +285,14 @@ function MarkupSheet({ tokens, mode, at, turn }: { tokens: Token[]; mode: DomSce
   const { placed, lines, widest } = layoutSheet(tokens);
   const u0 = -widest / 2;
   const v0 = -((lines - 1) * SHEET.lineHeight) / 2;
-  const m = SHEET.margin;
+  const pad = SHEET.margin;
   const corner = (u: number, v: number) => project(u, v, 1, turn);
   const vEnd = v0 + (lines - 1) * SHEET.lineHeight;
-  const outline = [corner(u0 - m, v0 - m), corner(u0 + widest + m, v0 - m), corner(u0 + widest + m, vEnd + m), corner(u0 - m, vEnd + m)];
+  const outline = [corner(u0 - pad, v0 - pad), corner(u0 + widest + pad, v0 - pad), corner(u0 + widest + pad, vEnd + pad), corner(u0 - pad, vEnd + pad)];
   const boxed = mode === "tokens";
 
   return (
-    <motion.g
+    <m.g
       initial={false}
       animate={{ y: at, opacity: mode === "none" ? 0 : 1 }}
       transition={stageSpring}
@@ -305,7 +305,7 @@ function MarkupSheet({ tokens, mode, at, turn }: { tokens: Token[]; mode: DomSce
         const style = tokenStyle[t.kind];
         return (
           <g key={i}>
-            <motion.polygon
+            <m.polygon
               points={toPoints([corner(u0 + t.u - 2, v - 7), corner(u0 + t.u + t.width + 2, v - 7), corner(u0 + t.u + t.width + 2, v + 7), corner(u0 + t.u - 2, v + 7)])}
               fill="none"
               stroke={style.stroke}
@@ -321,7 +321,7 @@ function MarkupSheet({ tokens, mode, at, turn }: { tokens: Token[]; mode: DomSce
           </g>
         );
       })}
-    </motion.g>
+    </m.g>
   );
 }
 
@@ -351,7 +351,7 @@ function ElementBlock({ label, selector, selected, matched, turn }: ElementBlock
       <polygon points={toPoints([at(-b, -b, 0), at(-b, b, 0), at(-b, b, h), at(-b, -b, h)])} fill="var(--cobalt)" fillOpacity={0.32} {...face} />
       <polygon points={toPoints([at(-b, b, 0), at(b, b, 0), at(b, b, h), at(-b, b, h)])} fill="var(--cobalt)" fillOpacity={0.16} {...face} />
       <polygon points={toPoints([at(-b, -b, h), at(b, -b, h), at(b, b, h), at(-b, b, h)])} fill={selected ? "var(--tray)" : "var(--paper)"} {...lid} />
-      <motion.text
+      <m.text
         transform={flatOnFloor(at(0, selector ? -5 : 0, h), turn)}
         textAnchor="middle"
         dominantBaseline="central"
@@ -361,11 +361,11 @@ function ElementBlock({ label, selector, selected, matched, turn }: ElementBlock
         fill="var(--cobalt)"
       >
         {label}
-      </motion.text>
+      </m.text>
       {/* Its id and class, written on the lid the way a selector would ask for them. */}
       <AnimatePresence>
         {selector && (
-          <motion.text
+          <m.text
             transform={flatOnFloor(at(0, 8, h), turn)}
             textAnchor="middle"
             dominantBaseline="central"
@@ -378,7 +378,7 @@ function ElementBlock({ label, selector, selected, matched, turn }: ElementBlock
             transition={stageSpring}
           >
             {selector}
-          </motion.text>
+          </m.text>
         )}
       </AnimatePresence>
     </g>
@@ -409,13 +409,13 @@ function RepairBadge({ lens }: { lens: Lens }) {
   const top = project(0, 0, BLOCK.height);
   const width = 112;
   return (
-    <motion.g initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={stageSpring} style={{ pointerEvents: "none" }}>
+    <m.g initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={stageSpring} style={{ pointerEvents: "none" }}>
       <line x1={top.x} y1={top.y - 4} x2={top.x} y2={top.y - 14} stroke="var(--signal)" strokeWidth={1.5} />
       <rect x={top.x - width / 2} y={top.y - 30} width={width} height={16} rx={8} fill="var(--paper)" stroke="var(--signal)" strokeWidth={1.5} />
       <text x={top.x} y={top.y - 22} textAnchor="middle" dominantBaseline="central" fontSize={9} fontFamily="var(--font-jetbrains-mono)" fill="var(--signal)">
         {lens === "vibe" ? "closed by the host" : "</li> auto-closed"}
       </text>
-    </motion.g>
+    </m.g>
   );
 }
 
@@ -423,7 +423,7 @@ function RepairBadge({ lens }: { lens: Lens }) {
 function QueryBanner({ shown, count, lens }: { shown: boolean; count: number; lens: Lens }) {
   const found = lens === "vibe" ? `${count} stepped forward` : `${count} match${count === 1 ? "" : "es"}`;
   return (
-    <motion.text
+    <m.text
       x={VIEW.x + PAD}
       y={VIEW.y + PAD + 6}
       fontSize={11}
@@ -437,6 +437,6 @@ function QueryBanner({ shown, count, lens }: { shown: boolean; count: number; le
     >
       <tspan fill="var(--cobalt)">document.querySelectorAll(&quot;{QUERY}&quot;)</tspan>
       <tspan fill="var(--terminal)" fontWeight={700}> → {found}</tspan>
-    </motion.text>
+    </m.text>
   );
 }

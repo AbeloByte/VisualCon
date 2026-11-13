@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useBench } from "@/store/BenchProvider";
 
 // How far through the open figure the reader is: a thin bar and "step of steps", under its name in the
@@ -10,7 +10,7 @@ export function LessonProgress({ total }: { total: number }) {
   return (
     <span className="mt-2 flex items-center gap-2" aria-label={`Step ${step} of ${total}`}>
       <span className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
-        <motion.span
+        <m.span
           className="block h-full origin-left rounded-full bg-cobalt-bright"
           initial={false}
           animate={{ scaleX: step / total }}

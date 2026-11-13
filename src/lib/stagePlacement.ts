@@ -24,6 +24,16 @@ export const PLACEMENT = {
   collapsedZoom: 1.2,
 };
 
+// The same frame height as placeStage gives, written as CSS so the page can lay it out before any script
+// runs: the frame never changes height once the stage measures itself, so nothing below it jumps.
+// Needs the stage's wrapper to be a size container (`@container`): 100cqw is the frame's width.
+export function frameHeightCss(model: StageModel): string {
+  const { pad, maxScale } = PLACEMENT;
+  const minScale = model.minScale ?? PLACEMENT.minScale;
+  const { width: w, height: h } = model.extent;
+  return `clamp(${h * minScale + 2 * pad}px, calc((100cqw - ${2 * pad}px) * ${h / w} + ${2 * pad}px), ${h * maxScale + 2 * pad}px)`;
+}
+
 export function placeStage(width: number, view: StageView, model: StageModel): Placement {
   const { pad, cardSpace, maxScale, collapsedZoom } = PLACEMENT;
   const minScale = model.minScale ?? PLACEMENT.minScale;

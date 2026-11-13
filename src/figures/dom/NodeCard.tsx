@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import type { Lens } from "@/content/types";
 import type { NodeInfo } from "./describe";
 import { QUERY } from "./tree";
@@ -23,7 +23,7 @@ export function NodeCard({ info, repaired, matched, lens, onClose }: NodeCardPro
   }
 
   return (
-    <motion.section
+    <m.section
       role="dialog"
       aria-label={`${info.name} node`}
       className="w-full rounded-md border-[1.5px] border-ink bg-paper p-4 xl:w-[290px] xl:shrink-0"
@@ -79,6 +79,6 @@ export function NodeCard({ info, repaired, matched, lens, onClose }: NodeCardPro
             : "Its </li> was missing. The parser added one when the next tag arrived."}
         </p>
       )}
-    </motion.section>
+    </m.section>
   );
 }

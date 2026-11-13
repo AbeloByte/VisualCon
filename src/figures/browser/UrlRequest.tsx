@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { Slab } from "@/components/stage/Slab";
 import { FACE, stageSpring } from "@/components/stage/iso";
 import { UrlBarArt } from "./art";
@@ -13,7 +13,7 @@ const PACKET = 16;
 export function UrlRequest({ sending, drop }: { sending: boolean; drop: number }) {
   return (
     <>
-      <motion.div
+      <m.div
         className="pointer-events-none absolute"
         style={{ left: 0, width: FACE.width, top: (FACE.height - BAR_HEIGHT) / 2, height: BAR_HEIGHT, transformStyle: "preserve-3d" }}
         initial={false}
@@ -23,9 +23,9 @@ export function UrlRequest({ sending, drop }: { sending: boolean; drop: number }
         <Slab>
           <UrlBarArt />
         </Slab>
-      </motion.div>
+      </m.div>
       {sending && (
-        <motion.div
+        <m.div
           className="pointer-events-none absolute rounded-sm border-[1.5px] border-ink bg-warning"
           style={{ left: (FACE.width - PACKET) / 2, top: (FACE.height - PACKET) / 2, width: PACKET, height: PACKET }}
           initial={{ z: 8, opacity: 0 }}

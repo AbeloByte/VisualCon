@@ -1,13 +1,13 @@
 "use client";
 
-import { motion, MotionConfig, useTransform } from "motion/react";
+import { m, MotionConfig, useTransform } from "motion/react";
 import { BenchSwitch } from "@/components/stage/BenchSwitch";
 import { ISO_TILT, stageSpring } from "@/components/stage/iso";
 import { LayerLabels } from "@/components/stage/LayerLabels";
 import { Slab } from "@/components/stage/Slab";
 import { useElementWidth } from "@/components/stage/useElementWidth";
 import { useTurntable } from "@/components/stage/useTurntable";
-import { placeStage, type StageModel } from "@/lib/stagePlacement";
+import { frameHeightCss, placeStage, type StageModel } from "@/lib/stagePlacement";
 import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
 import { boxSizes, formatSize, hasLayer, LAYER_IDS, thicknessOf, type BoxLayerId, type Size } from "./box";
@@ -47,7 +47,7 @@ function sides({ width: w, height: h }: Size, t: number): Bar[] {
 // A UNIT square moved and stretched into one bar. Stretching a plain fill along its length keeps it crisp.
 function BarPiece({ bar, className }: { bar: Bar; className: string }) {
   return (
-    <motion.div
+    <m.div
       className={`absolute ${className}`}
       style={{ width: UNIT, height: UNIT, left: -UNIT / 2, top: -UNIT / 2 }}
       initial={false}
@@ -87,7 +87,7 @@ export function BoxStage() {
   const exploded = useBench((s) => s.exploded);
   const { spec } = boxModel.steps[useBench((s) => s.buildStep)];
   const toggleExploded = useBench((s) => s.toggleExploded);
-  const { ref: frameRef, width } = useElementWidth<HTMLDivElement>(MODEL.extent.width);
+  const { ref: frameRef, width, measured } = useElementWidth<HTMLDivElement>(MODEL.extent.width);
   const { turn, handlers: turntable } = useTurntable();
   const rotateZ = useTransform(turn, (t) => ISO_TILT.z + t);
 
@@ -101,18 +101,18 @@ export function BoxStage() {
     <MotionConfig reducedMotion="user">
       <div
         ref={frameRef}
-        className="relative touch-pan-y overflow-hidden rounded-md" // sideways drags turn the model; vertical ones still scroll
-        style={{ height: placement.frameHeight }}
+        className={`relative touch-pan-y overflow-hidden rounded-md transition-opacity duration-200 ${measured ? "" : "opacity-0"}`} // sideways drags turn the model; vertical ones still scroll
+        style={{ height: frameHeightCss(MODEL) }}
         {...turntable}
       >
         <BenchSwitch model="box model" exploded={exploded} turnable onToggle={toggleExploded} />
-        <motion.div
+        <m.div
           className="pointer-events-none absolute left-0 top-0"
           initial={false}
           animate={{ x: placement.x, y: placement.y, scale: placement.scale }}
           transition={stageSpring}
         >
-          <motion.div
+          <m.div
             className="absolute"
             role="img"
             aria-label={`Box model: content ${formatSize(sizes.content)}, box ${formatSize(sizes.border)}, footprint ${formatSize(sizes.margin)}`}
@@ -131,7 +131,7 @@ export function BoxStage() {
             </div>
 
             {LAYER_IDS.map((id, i) => (
-              <motion.div
+              <m.div
                 key={id}
                 className="absolute"
                 style={{ left: FLOOR.width / 2, top: FLOOR.height / 2, transformStyle: "preserve-3d" }}
@@ -146,9 +146,9 @@ export function BoxStage() {
                     {formatSize(sizes.content)}
                   </span>
                 )}
-              </motion.div>
+              </m.div>
             ))}
-          </motion.div>
+          </m.div>
 
           <LayerLabels
             layers={LAYER_IDS.map((id) => ({ id, label: layerLabel(spec, id) }))}
@@ -162,7 +162,7 @@ export function BoxStage() {
             lens={lens}
             onSelect={() => {}}
           />
-        </motion.div>
+        </m.div>
       </div>
     </MotionConfig>
   );

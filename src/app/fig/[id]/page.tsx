@@ -3,12 +3,14 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { allFigures, findFigureRef } from "@/content/benchIndex";
 import { ComingSoon } from "@/components/workbench/ComingSoon";
-import { Workbench } from "@/components/workbench/Workbench";
-import { getFigureModule } from "@/figures/registry";
+import { isBuilt } from "@/figures/built";
 
-// Every figure in the index gets a page at build time; any other id is a 404 (see notFound below).
+// Figures still on the drawing board. Finished figures have their own page under app/fig/<id>/ (so each
+// downloads only its own code); any id that isn't in the index at all is a 404.
 export function generateStaticParams() {
-  return allFigures.map((f) => ({ id: f.id }));
+  const planned = allFigures.filter((f) => !isBuilt(f.id)).map((f) => ({ id: f.id }));
+  // The build needs at least one entry; this one is never linked to and renders the 404.
+  return planned.length ? planned : [{ id: "coming-soon" }];
 }
 
 // Opt this route out of Next's dev-only instant-navigation check. In Next 16.4 the check can't finish
@@ -36,8 +38,6 @@ export default function FigurePage({ params }: PageProps<"/fig/[id]">) {
 async function Figure({ params }: { params: Params }) {
   const { id } = await params;
   const ref = findFigureRef(id);
-  if (!ref) notFound();
-
-  const figureModule = getFigureModule(id);
-  return figureModule ? <Workbench figureModule={figureModule} /> : <ComingSoon figure={ref} />;
+  if (!ref || isBuilt(id)) notFound(); // a finished figure is served by its own page, never here
+  return <ComingSoon figure={ref} />;
 }

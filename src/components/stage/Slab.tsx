@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { SLAB_DEPTH } from "./iso";
 
 type SlabProps = {
@@ -37,7 +37,7 @@ export function Slab({ inset = 0, children, tint = false, active = false, dim = 
         />
         {/* Re-run flash: keyed on the edit count so every edit restarts it. */}
         {pulse > 0 && (
-          <motion.div
+          <m.div
             key={pulse}
             className="pointer-events-none absolute inset-0 rounded-md border-[3px] border-cobalt-bright bg-cobalt-bright/10"
             initial={{ opacity: 1 }}

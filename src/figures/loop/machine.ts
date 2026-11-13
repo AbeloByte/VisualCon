@@ -1,5 +1,4 @@
 import type { Lensed } from "@/content/types";
-import { ISO_TILT, SIN60 } from "@/components/stage/iso";
 
 // Fig. 04's machine, laid out on one floor. Coordinates are floor px from the floor's centre, before the
 // isometric tilt: +x runs up and to the right on screen, +y down and to the right.
@@ -70,13 +69,8 @@ export function cornerOf(s: Station, corner: Corner): { x: number; y: number } {
   return { x: s.x + d[0], y: s.y + d[1] };
 }
 
-// Where a floor point at height z lands on screen, from the stage centre, with the floor turned `turn`
-// degrees from the usual isometric angle. Same maths as the CSS: rotateZ, then rotateX(60°).
-export function project(x: number, y: number, z: number, turn = 0) {
-  const angle = ((ISO_TILT.z + turn) * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  return { x: x * cos - y * sin, y: (x * sin + y * cos) * 0.5 - z * SIN60 };
-}
+// Where a floor point lands on screen: shared by every stage, so it lives with the isometric camera.
+export { project } from "@/components/stage/iso";
 
 // The wiring painted on the tray: how a job travels between stations. Shown once the bench is exploded.
 export type Route = { id: string; from: [number, number]; to: [number, number]; label: Lensed };

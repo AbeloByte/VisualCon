@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 
 // Smoke tests for the teaching loop: build, explode, inspect, edit, navigate.
 
-test("home says what VisualCon is, then starts the course at Fig. 01", async ({ page }) => {
+test("home says what VisualCon is, then starts the course at Fig. 00", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "See how the web works. The simple version." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How a lesson works" })).toBeVisible();
-  await page.getByRole("link", { name: "Start with Fig. 01 →" }).first().click();
-  await expect(page).toHaveURL(/\/fig\/browser$/);
-  await expect(page.getByRole("heading", { name: /The Browser Chassis/ })).toBeVisible();
+  await page.getByRole("link", { name: "Start with Fig. 00 →" }).first().click();
+  await expect(page).toHaveURL(/\/fig\/trip$/);
+  await expect(page.getByRole("heading", { level: 1, name: "The Trip" })).toBeVisible();
 });
 
 test("Introduction opens a guide beside the sidebar, without leaving the app", async ({ page }) => {
@@ -19,8 +19,8 @@ test("Introduction opens a guide beside the sidebar, without leaving the app", a
   await expect(page.getByRole("heading", { level: 1, name: "Welcome to VisualCon" })).toBeVisible();
   await expect(rail.getByRole("link", { name: "Introduction: what VisualCon is" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "How a figure page works" })).toBeVisible();
-  await page.getByRole("link", { name: /Start with Fig\. 01/ }).click();
-  await expect(page).toHaveURL(/\/fig\/browser$/);
+  await page.getByRole("link", { name: /Start with Fig\. 00/ }).click();
+  await expect(page).toHaveURL(/\/fig\/trip$/);
 });
 
 test("building, exploding and inspecting a layer", async ({ page }) => {
@@ -329,4 +329,35 @@ test("on a phone the lens switch stays in reach while you scroll", async ({ page
   await expect(vibe).toBeInViewport();
   await vibe.click();
   await expect(vibe).toHaveAttribute("data-state", "on");
+});
+
+test("the trip: the courier fetches the page, then hands over to Fig. 01", async ({ page }) => {
+  await page.goto("/fig/trip");
+  // It opens on the laptop: the address gets typed, Enter goes down, the page starts loading.
+  await expect(page.getByRole("img", { name: /laptop with a browser open on a new tab/ })).toBeVisible();
+  await page.getByRole("button", { name: "Type URL" }).click();
+  await expect(page.getByText("looking up visualcon.dev")).toBeVisible();
+
+  // Then it pulls back to the map, and the courier sets off.
+  await page.getByRole("button", { name: "Ask DNS" }).click();
+  await expect(page.getByRole("img", { name: /asks DNS for visualcon\.dev/ })).toBeVisible();
+  await expect(page.getByText("got it: 203.0.113.7!")).toBeVisible();
+
+  await page.getByRole("button", { name: "Send GET" }).click();
+  await expect(page.getByText("GET /fig/browser", { exact: true })).toBeVisible();
+
+  // Try an address: a typo stops at DNS, a missing page gets a 404.
+  const address = page.getByRole("textbox", { name: /^Address/ });
+  await address.fill("visualcom.dev");
+  await expect(page.getByText(/DNS has no number for visualcom\.dev/)).toBeVisible();
+  await address.fill("visualcon.dev/fig/nope");
+  await expect(page.getByText(/404 Not Found/)).toBeVisible();
+
+  // The trip clock adds up each part; by the end the trip is most of the wait.
+  await expect(page.getByLabel("Trip clock: 120 milliseconds so far")).toBeVisible();
+  await page.getByRole("button", { name: "Arrived" }).click();
+  await expect(page.getByLabel("Trip clock: 160 milliseconds so far")).toBeVisible();
+  await expect(page.getByText(/Most of the wait is the/)).toBeVisible();
+  await page.getByRole("link", { name: /Fig\. 01 builds it/ }).click();
+  await expect(page).toHaveURL(/\/fig\/browser$/);
 });
