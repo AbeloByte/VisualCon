@@ -7,7 +7,7 @@ import { pill } from "@/components/ui/pill";
 import { StepNumber } from "@/components/ui/StepNumber";
 import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
-import { ViewToggles } from "./ActionRail";
+import { ViewRow, ViewToggles } from "./ActionRail";
 
 // Fired by the lesson's last button: a figure's sandbox listens for it and opens. (Progress through the
 // lesson shows in the sidebar, so this panel keeps to the text and the buttons.)
@@ -168,9 +168,9 @@ export function StoryPanel({ steps }: { steps: StoryStep[] }) {
         </div>
       </div>
 
-      <ul className="flex flex-wrap gap-2">
+      <ViewRow>
         <ViewToggles showOnScreenToggle={false} />
-      </ul>
+      </ViewRow>
     </section>
   );
 }

@@ -7,7 +7,7 @@ test("home says what VisualCon is, then starts the course at Fig. 00", async ({ 
   await expect(page.getByRole("heading", { level: 1, name: "See how the web works. The simple version." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How a lesson works" })).toBeVisible();
   await page.getByRole("link", { name: "Start with Fig. 00 →" }).first().click();
-  await expect(page).toHaveURL(/\/fig\/trip$/);
+  await expect(page).toHaveURL(/\/fig\/trip$/, { timeout: 15_000 }); // first test against a cold server: the figure's code may not be prefetched yet
   await expect(page.getByRole("heading", { level: 1, name: "The Trip" })).toBeVisible();
 });
 
@@ -20,7 +20,7 @@ test("Introduction opens a guide beside the sidebar, without leaving the app", a
   await expect(rail.getByRole("link", { name: "Introduction: what VisualCon is" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "How a figure page works" })).toBeVisible();
   await page.getByRole("link", { name: /Start with Fig\. 00/ }).click();
-  await expect(page).toHaveURL(/\/fig\/trip$/);
+  await expect(page).toHaveURL(/\/fig\/trip$/, { timeout: 15_000 }); // first test against a cold server: the figure's code may not be prefetched yet
 });
 
 test("building, exploding and inspecting a layer", async ({ page }) => {
@@ -360,4 +360,19 @@ test("the trip: the courier fetches the page, then hands over to Fig. 01", async
   await expect(page.getByText(/Most of the wait is the/)).toBeVisible();
   await page.getByRole("link", { name: /Fig\. 01 builds it/ }).click();
   await expect(page).toHaveURL(/\/fig\/browser$/);
+});
+
+test("the steps explain themselves: Next walks through them, the next step pulses until the first click", async ({ page }) => {
+  await page.goto("/fig/trip");
+  await expect(page.getByText("click one, or go in order")).toBeVisible();
+  const typeUrl = page.getByRole("button", { name: "Type URL" });
+  await expect(typeUrl).toHaveClass(/vc-nudge/); // "start here"
+
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(typeUrl).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("2 / 7")).toBeVisible();
+  await expect(page.locator(".vc-nudge")).toHaveCount(0); // they've found their way: no more pulsing
+
+  await page.getByRole("button", { name: "◂ Back" }).click();
+  await expect(page.getByRole("button", { name: "Start" })).toHaveAttribute("aria-pressed", "true");
 });
