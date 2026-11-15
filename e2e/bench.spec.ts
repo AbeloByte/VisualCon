@@ -351,7 +351,7 @@ test("the trip: the courier fetches the page, then hands over to Fig. 01", async
   await address.fill("visualcom.dev");
   await expect(page.getByText(/DNS has no number for visualcom\.dev/)).toBeVisible();
   await address.fill("visualcon.dev/fig/nope");
-  await expect(page.getByText(/404 Not Found/)).toBeVisible();
+  await expect(page.getByText(/The server answers 404 Not Found/)).toBeVisible();
 
   // The trip clock adds up each part; by the end the trip is most of the wait.
   await expect(page.getByLabel("Trip clock: 120 milliseconds so far")).toBeVisible();
@@ -375,4 +375,94 @@ test("the steps explain themselves: Next walks through them, the next step pulse
 
   await page.getByRole("button", { name: "◂ Back" }).click();
   await expect(page.getByRole("button", { name: "Start" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the trip's fine print stays folded until asked for, and a step's caption opens its own note", async ({ page }) => {
+  await page.goto("/fig/trip");
+  await page.getByRole("button", { name: "Ask DNS" }).click();
+  const note = page.locator("#deeper-dns");
+  await expect(note.getByText(/root server/)).toBeHidden();
+
+  await page.getByRole("link", { name: /Go deeper: How DNS really finds the number/ }).click();
+  await expect(note.getByText(/root server/)).toBeVisible();
+  await expect(note.getByText("this step")).toBeVisible();
+
+  // Every topic can be opened on its own, whatever step the machine is on.
+  await page.getByText("What a response looks like").click();
+  await expect(page.getByText("HTTP/1.1 200 OK")).toBeVisible();
+});
+
+test("deep view opens a step up: the DNS chain, then the two handshakes of Connect", async ({ page }) => {
+  await page.goto("/fig/trip");
+  const deep = page.getByRole("button", { name: "Deep view" });
+  await expect(deep).toHaveAttribute("aria-disabled", "true"); // nothing to open on the first step
+
+  await page.getByRole("button", { name: "Ask DNS" }).click();
+  await deep.click();
+  await expect(deep).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("img", { name: /Deep view of DNS/ })).toBeVisible();
+  await expect(page.getByText("Root server", { exact: true })).toBeVisible();
+  await expect(page.getByText("It asks that name server. Answer: 203.0.113.7.")).toBeVisible();
+
+  // The walk runs by itself and ends back home with the number; then it can be replayed.
+  await expect(page.getByText("got it: 203.0.113.7!")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText("TTL 1 h")).toBeVisible();
+  await expect(page.getByRole("button", { name: "↻ Replay" })).toBeEnabled();
+
+  // Connect has its own: two handshakes, two round trips, then the lock.
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByRole("img", { name: /Deep view of Connect/ })).toBeVisible();
+  await expect(page.getByText("SYN", { exact: true })).toBeVisible();
+  await expect(page.getByText("round trips 0 / 2")).toBeVisible();
+  await expect(page.getByText("it's really them. locked!")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText("round trips 2 / 2")).toBeVisible();
+
+  // Moving on returns to the map; the switch waits for a step that has a deep view.
+  await page.getByRole("button", { name: "Send GET" }).click();
+  await expect(page.getByRole("img", { name: /carries GET \/fig\/browser/ })).toBeVisible();
+  await expect(deep).toHaveAttribute("aria-disabled", "true");
+});
+
+test("the browser chassis has its own fine print, linked from each build step", async ({ page }) => {
+  await page.goto("/fig/browser");
+  await page.getByRole("button", { name: "Attach CSS" }).click();
+  await page.getByRole("link", { name: /Go deeper: How a rule wins: the cascade/ }).click();
+  const note = page.locator("#deeper-cascade");
+  await expect(note.getByText(/an id beats a class/).first()).toBeVisible();
+  await expect(note.getByText("this step")).toBeVisible();
+  await expect(page.getByText("The whole line has a name")).toBeVisible();
+});
+
+test("deep view on the DOM tree: the parser reads one token at a time and keeps a stack", async ({ page }) => {
+  await page.goto("/fig/dom");
+  const deep = page.getByRole("button", { name: "Deep view" });
+  await page.getByRole("button", { name: "Tokenize" }).click();
+  await expect(deep).toHaveAttribute("aria-disabled", "true"); // no tree is being built yet
+  await page.getByRole("button", { name: "Link parents" }).click();
+  await deep.click();
+  await expect(deep).toHaveAttribute("aria-pressed", "true");
+
+  // Jump to the third token: three elements made, all three still open.
+  await page.getByRole("button", { name: "Token 3: <h1>" }).click();
+  await expect(page.getByRole("group", { name: "DOM tree being built: 3 of 9 nodes" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Open elements, bottom to top: html, body, h1" })).toBeVisible();
+  await expect(page.getByText(/Start tag <h1>: make an element node, attach it under <body>/)).toBeVisible();
+
+  // Step on: the text hangs under h1 but isn't pushed; the end tag pops.
+  await page.getByRole("button", { name: "Next token" }).click();
+  await expect(page.getByText(/Text “Shopping”.*Text is never pushed/)).toBeVisible();
+  await page.getByRole("button", { name: "Next token" }).click();
+  await expect(page.getByRole("img", { name: "Open elements, bottom to top: html, body" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Token 15: </html>" }).click();
+  await expect(page.getByText(/The stack is empty: the tree is complete/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "↻ Replay" })).toBeVisible();
+
+  // With a closing tag forgotten, the stack shows the repair as it happens.
+  await page.getByRole("button", { name: "Forget a tag" }).click();
+  await page.getByRole("button", { name: 'Token 9: <li class="done">' }).click();
+  await expect(page.getByText(/<li> was still open, so the parser closed it first/)).toBeVisible();
+
+  // Exploded view is still its own switch.
+  await expect(page.getByRole("button", { name: "Exploded view" })).toHaveAttribute("aria-pressed", "false");
 });

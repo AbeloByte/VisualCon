@@ -282,8 +282,59 @@ does: edit the HTML and watch it rebuild.
 
 ---
 
+## Go deeper (the fine print)
+
+The lesson stays one plain idea per step. Under the sandbox, an optional **Go deeper** list holds the detail
+for readers who ask "but how?". Real terms only, one fold-out per topic, and each step's caption links to
+its own (`src/figures/trip/deeper.ts`):
+
+1. What's in an address: scheme, host, path, query, fragment.
+2. How DNS really finds the number: caches, the resolver, root → .dev → the site's name server, TTL, IPv4/IPv6.
+3. Opening the line: the TCP handshake, then TLS and the certificate; why Connect costs most; HTTP/3.
+4. What a request looks like: method, path, headers.
+5. Packets and routers: 1,500-byte packets, next-hop routing, TCP reordering and resending.
+6. What a response looks like: status families (2xx to 5xx), Content-Type, Cache-Control.
+7. One page, many trips: stylesheets, scripts and images; reused lines; the cache and 304.
+8. What makes a trip slow: distance, size and count, a busy server; CDN, compression, caching.
+
+## Deep view (the fine print, in 3D)
+
+The **Deep view** switch (in the View row) opens the current step up and shows the machinery the map hides.
+It's on for the steps that have one; elsewhere the switch is greyed out and says where to try it.
+
+**Ask DNS** (`src/figures/trip/dnsDeep.ts`, `DnsDeepScene.tsx`). The map's one DNS cabinet becomes four
+parts: a **resolver** (vibe: the clerk), a **root server** (the main index), the **.dev servers** (the .dev
+shelf) and the site's **name server** (their desk). The courier walks the chain by itself, coming back to
+the resolver after each answer:
+
+1. Your browser asks a resolver: where is visualcon.dev?
+2. The resolver asks a root server. Answer: ask the .dev servers.
+3. It asks a .dev server. Answer: ask visualcon.dev's name server.
+4. It asks that name server. Answer: 203.0.113.7.
+5. The resolver hands you the number, and remembers it for an hour (the TTL). Its cache, empty at the
+   start, now shows the entry.
+
+The same five lines are written under the scene and light up as the walk reaches them. Replay runs it again.
+
+**Connect** (`connectDeep.ts`, `ConnectDeepScene.tsx`). The same road as the map, without DNS. The courier
+crosses it four times, hopping every router, carrying one message each way. A "round trips n / 2" tally
+counts along:
+
+1. TCP. You send SYN: "can we talk?"
+2. The server answers SYN-ACK: "yes. Can you hear me?" One round trip done.
+3. You send ACK: the line is open (the road lights up). Riding with it, the TLS hello: "let's lock this."
+4. The server sends its certificate and its half of a key. Two round trips done.
+5. Your browser checks the certificate: right name, signed by an authority it trusts, not expired. Both
+   sides now share a secret key. The lock closes, and the padlock appears in the address bar.
+
+Vibe tells it as a phone call: ring, "hello!", "let's go private", the office shows its ID.
+
+Still to build: **Send GET / Get reply** (the cargo splits into numbered packets that take different routers
+and reassemble).
+
 ## Left out on purpose
 
-These are true but not big-picture, so they stay out: DNS resolvers and root servers, the TCP three-way
-handshake, TLS certificates, HTTP headers and methods other than GET, caching rules, ports, CDNs, the
-preload scanner, render-blocking CSS, compositing layers. Any of them could become its own figure later.
+Left out of the **lesson steps**, because they're true but not big-picture: DNS resolvers and root servers,
+the TCP three-way handshake, TLS certificates, HTTP headers and other methods, caching rules, CDNs. These now
+live in **Go deeper** above. Still left out everywhere: ports, the preload scanner, render-blocking CSS,
+compositing layers. Any of them could become its own figure later.

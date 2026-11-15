@@ -14,12 +14,14 @@ export type BenchState = {
   screenFrom: number; // index of screenFromStep, or -1
   buildStep: number; // index into stepIds
   exploded: boolean;
+  deep: boolean; // deep view: the current step opened up to show its hidden machinery
   onScreen: boolean; // camera swung round to face the finished page, framed as a monitor
   activeLayerId: string | null; // layer pulled forward into the inspect card
   pulse: { layers: string[]; n: number }; // layers to flash after an edit; n restarts the flash
 
   setBuildStep: (step: number) => void;
   toggleExploded: () => void;
+  toggleDeep: () => void;
   toggleOnScreen: () => void;
   setActiveLayer: (id: string | null) => void;
   flash: (layers: string[]) => void;
@@ -48,6 +50,7 @@ export function createBenchStore({ stepIds, openOnStep, screenFromStep }: BenchC
     screenFrom,
     buildStep: indexOfStep(stepIds, openOnStep),
     exploded: false,
+    deep: false,
     onScreen: false,
     activeLayerId: null,
     pulse: { layers: [], n: 0 },
@@ -58,6 +61,8 @@ export function createBenchStore({ stepIds, openOnStep, screenFromStep }: BenchC
 
     // Exploded and on-screen are different camera views; choosing one leaves the other.
     toggleExploded: () => set((s) => ({ exploded: !s.exploded, onScreen: false })),
+
+    toggleDeep: () => set((s) => ({ deep: !s.deep, onScreen: false })),
 
     toggleOnScreen: () =>
       set((s) =>

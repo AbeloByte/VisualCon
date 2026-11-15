@@ -1,8 +1,8 @@
 "use client";
 
 import { m } from "motion/react";
-import { Slab } from "@/components/stage/Slab";
-import { FACE, stageSpring } from "@/components/stage/iso";
+import { Box } from "@/components/stage/Box";
+import { FACE, SLAB_DEPTH, stageSpring } from "@/components/stage/iso";
 import { UrlBarArt } from "./art";
 
 const BAR_HEIGHT = 56;
@@ -20,9 +20,11 @@ export function UrlRequest({ sending, drop }: { sending: boolean; drop: number }
         animate={{ z: sending ? 0 : drop, opacity: sending ? 1 : 0 }}
         transition={stageSpring}
       >
-        <Slab>
-          <UrlBarArt />
-        </Slab>
+        <div className="absolute inset-0" style={{ transform: `translateZ(${-SLAB_DEPTH}px)`, transformStyle: "preserve-3d" }}>
+          <Box rounded="rounded-md">
+            <UrlBarArt />
+          </Box>
+        </div>
       </m.div>
       {sending && (
         <m.div

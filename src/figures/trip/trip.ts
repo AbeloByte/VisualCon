@@ -17,25 +17,27 @@ export type TripStation = {
   y: number;
   width: number;
   height: number;
-  round?: boolean; // a router: a disc instead of a plate
-  floors?: number; // the server: plates stacked into a rack
+  tall: number; // how high it stands off the floor; the courier stands on top
+  round?: boolean; // a router: a short cylinder instead of a box
+  stand?: { x: number; y: number }; // where the courier stands, from the centre (default: the centre)
 };
 
-export const SERVER_FLOOR_RISE = 20; // height between the server's plates
-
 export const TRIP_STATIONS: Record<TripStationId, TripStation> = {
-  computer: { id: "computer", x: -200, y: 18, width: 136, height: 100 },
-  dns: { id: "dns", x: -100, y: -92, width: 116, height: 70 },
-  r1: { id: "r1", x: -70, y: 72, width: 44, height: 44, round: true },
-  r2: { id: "r2", x: 22, y: -8, width: 44, height: 44, round: true },
-  r3: { id: "r3", x: 112, y: 64, width: 44, height: 44, round: true },
-  server: { id: "server", x: 215, y: 0, width: 92, height: 92, floors: 3 },
+  computer: { id: "computer", x: -200, y: 18, width: 136, height: 100, tall: 6, stand: { x: 40, y: 30 } }, // a desk: the courier stands beside the laptop
+  dns: { id: "dns", x: -20, y: -98, width: 116, height: 70, tall: 24 },
+  r1: { id: "r1", x: -70, y: 72, width: 44, height: 44, tall: 12, round: true },
+  r2: { id: "r2", x: 22, y: -8, width: 44, height: 44, tall: 12, round: true },
+  r3: { id: "r3", x: 112, y: 64, width: 44, height: 44, tall: 12, round: true },
+  server: { id: "server", x: 215, y: 0, width: 92, height: 92, tall: 54 },
 };
 
 // Height of a station's top face above the floor, where the courier stands on it.
-export function topOf(id: TripStationId) {
+export const topOf = (id: TripStationId) => TRIP_STATIONS[id].tall;
+
+// Where the courier stands at a station, in floor px.
+export function standOf(id: TripStationId) {
   const s = TRIP_STATIONS[id];
-  return ((s.floors ?? 1) - 1) * SERVER_FLOOR_RISE;
+  return { x: s.x + (s.stand?.x ?? 0), y: s.y + (s.stand?.y ?? 0) };
 }
 
 // Each part's callout: a leader line out from one corner, then the name, reading away from the map so it
@@ -44,13 +46,13 @@ export function topOf(id: TripStationId) {
 export type Corner = "left" | "top" | "right" | "bottom";
 export const TRIP_LABELS: { at: TripStationId; corner: Corner; side: "left" | "right"; name: Lensed }[] = [
   { at: "computer", corner: "left", side: "left", name: { code: "Your browser", vibe: "Your builder" } },
-  { at: "dns", corner: "left", side: "left", name: { code: "DNS", vibe: "Directory" } },
+  { at: "dns", corner: "top", side: "left", name: { code: "DNS", vibe: "Directory" } },
   { at: "r1", corner: "bottom", side: "right", name: { code: "Internet · routers", vibe: "Sorting offices" } },
   { at: "server", corner: "right", side: "right", name: { code: "Server", vibe: "Architect's office" } },
 ];
 
 // A corner of a part's footprint, in floor px. A disc's corners sit on its rim.
-export function cornerOf(s: TripStation, corner: Corner) {
+export function cornerOf(s: Pick<TripStation, "x" | "y" | "width" | "height" | "round">, corner: Corner) {
   const [hw, hh] = s.round ? [s.width / 2 / Math.SQRT2, s.height / 2 / Math.SQRT2] : [s.width / 2, s.height / 2];
   const d = { left: [-hw, -hh], top: [hw, -hh], right: [hw, hh], bottom: [-hw, hh] }[corner];
   return { x: s.x + d[0], y: s.y + d[1] };
@@ -131,17 +133,22 @@ export type TripPoint = { x: number; y: number; z: number; ground: number }; // 
 // Where the courier is, `t` (0 to 1) of the way along a path. Each leg takes the same time, and the courier
 // hops on every leg, so it reads as one hop per router.
 export const HOP = 34;
-export function alongPath(path: TripStationId[], t: number): TripPoint {
-  const at = (id: TripStationId) => ({ x: TRIP_STATIONS[id].x, y: TRIP_STATIONS[id].y, z: topOf(id), ground: topOf(id) });
-  if (path.length === 1) return at(path[0]);
-  const legs = path.length - 1;
+export type Stop = { x: number; y: number; z: number }; // a place the courier stands
+
+export const stopOf = (id: TripStationId): Stop => ({ ...standOf(id), z: topOf(id) });
+
+export function alongStops(stops: Stop[], t: number): TripPoint {
+  if (stops.length === 1) return { ...stops[0], ground: stops[0].z };
+  const legs = stops.length - 1;
   const clamped = Math.min(1, Math.max(0, t));
   const leg = Math.min(legs - 1, Math.floor(clamped * legs));
   const u = clamped * legs - leg;
-  const [a, b] = [at(path[leg]), at(path[leg + 1])];
+  const [a, b] = [stops[leg], stops[leg + 1]];
   const ground = a.z + (b.z - a.z) * u;
   return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: ground + Math.sin(Math.PI * u) * HOP, ground };
 }
+
+export const alongPath = (path: TripStationId[], t: number) => alongStops(path.map(stopOf), t);
 
 export function describeMove(id: TripMoveId) {
   const lines: Record<TripMoveId, string> = {

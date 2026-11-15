@@ -5,8 +5,8 @@ import Link from "next/link";
 import { animate, AnimatePresence, m, MotionConfig, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import { Cube, FACES } from "@/components/illustrations/kit";
 import { Eyes } from "@/components/illustrations/Mascot";
-import { ISO_TILT, project, SLAB_DEPTH } from "@/components/stage/iso";
-import { Slab } from "@/components/stage/Slab";
+import { Box, Screws, Veil } from "@/components/stage/Box";
+import { ISO_TILT, project } from "@/components/stage/iso";
 import { useElementWidth } from "@/components/stage/useElementWidth";
 import { useTurntable } from "@/components/stage/useTurntable";
 import type { Lens } from "@/content/types";
@@ -14,17 +14,19 @@ import { pill } from "@/components/ui/pill";
 import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
 import { trip } from "./content";
+import { ConnectDeepScene } from "./ConnectDeepScene";
+import { DnsDeepScene } from "./DnsDeepScene";
 import { LaptopScene } from "./LaptopScene";
 import { TripClock, walkSeconds } from "./TripClock";
 import {
-  alongPath, cornerOf, describeMove, DNS_WIRE, hasHappened, moveIndex, ROAD, SERVER_FLOOR_RISE, TRIP_FLOOR, TRIP_LABELS, TRIP_MOVES,
-  TRIP_STATION_IDS, TRIP_STATIONS, topOf, type TripMoveId, type TripStation, type TripStationId,
+  alongStops, cornerOf, describeMove, DNS_WIRE, hasHappened, moveIndex, ROAD, TRIP_FLOOR, TRIP_LABELS, TRIP_MOVES,
+  stopOf, TRIP_STATION_IDS, TRIP_STATIONS, topOf, type Stop, type TripMoveId, type TripStation, type TripStationId,
 } from "./trip";
 
 // Fig. 00: the trip. The map sits on a tray; the cube courier walks the route each move is about,
 // carrying the request out and the page back. Parts the current move isn't about step back.
 
-const TRAY = { inset: -18, z: -10 };
+export const TRAY = { inset: -18, depth: 8 }; // the tray's top is the floor the parts stand on
 export const LEG = 0.6; // seconds the courier takes per leg of a walk
 // The drawing's reach from the stage centre (map, callouts, the courier and its bubble over the server).
 export const EXTENT = { width: 720, top: 230, height: 400 };
@@ -34,7 +36,7 @@ export const MAX_SCALE = 1.25; // on a wide stage the map grows, so its small pr
 export const tripFrameHeight = `min(${EXTENT.height * MAX_SCALE}px, calc(100cqw * ${EXTENT.height / EXTENT.width}))`;
 
 // Placed on the floor by its centre. Children are drawn in the station's own px, top-left origin.
-function placed(s: TripStation) {
+export function placed(s: Pick<TripStation, "x" | "y" | "width" | "height">) {
   return { left: TRIP_FLOOR.width / 2 + s.x - s.width / 2, top: TRIP_FLOOR.height / 2 + s.y - s.height / 2, width: s.width, height: s.height };
 }
 
@@ -43,18 +45,19 @@ function useProjected(turn: MotionValue<number>, x: number, y: number, z: number
   return { x: useTransform(turn, (t) => project(x, y, z, t).x), y: useTransform(turn, (t) => project(x, y, z, t).y) };
 }
 
-// ---- Station faces ---------------------------------------------------------------------------------------
+// ---- Station art -----------------------------------------------------------------------------------------
 
-function ComputerArt({ typed, locked, received }: { typed: boolean; locked: boolean; received: boolean }) {
+// The browser on the little laptop's screen.
+function ScreenArt({ typed, locked, received }: { typed: boolean; locked: boolean; received: boolean }) {
   return (
-    <div className="absolute inset-2 flex flex-col overflow-hidden rounded border-[1.5px] border-ink bg-paper">
-      <div className="flex items-center gap-1 border-b-[1.5px] border-ink px-1.5 py-1">
+    <div className="absolute inset-1 flex flex-col overflow-hidden rounded-sm border border-ink bg-paper">
+      <div className="flex items-center gap-1 border-b border-ink px-1.5 py-1">
         {[0, 1, 2].map((k) => (
           <span key={k} className="size-1.5 rounded-full bg-ink/30" />
         ))}
         <span className="ml-1 flex h-3.5 min-w-0 flex-1 items-center gap-0.5 rounded-full border border-ink px-1.5 font-mono text-[7px]">
           {locked && <Padlock size={7} />}
-          {typed ? <span className="truncate font-bold">visualcon.dev</span> : <span className="vc-blink h-2 w-px bg-ink" />}
+          {typed ? <span className="truncate font-bold">visualcon.dev</span> : <span className="h-2 w-px bg-ink" />}
         </span>
       </div>
       <div className="grid flex-1 place-items-center font-mono text-[8px] uppercase tracking-widest text-ink-muted">
@@ -64,38 +67,135 @@ function ComputerArt({ typed, locked, received }: { typed: boolean; locked: bool
   );
 }
 
-function DnsArt({ lens, found }: { lens: Lens; found: boolean }) {
+// Your computer: a laptop on a desk, the same one as in the opening close-up. The courier stands beside it.
+const LAPTOP = { left: 6, top: 6, width: 104, depth: 46, thick: 4, lid: 70, lean: -78 };
+
+export function Computer({ dim, active, typed, locked, received }: { dim: boolean; active: boolean; typed: boolean; locked: boolean; received: boolean }) {
+  const desk = TRIP_STATIONS.computer.tall;
+  return (
+    <>
+      <Box depth={desk} dim={dim} active={active} front={<span className="absolute inset-x-3 top-1/2 h-px bg-paper/50" />}>
+        {/* A mat where the courier stands. */}
+        <span className="absolute left-[90px] top-[62px] size-9 rounded-full border border-dashed border-ink/40" />
+      </Box>
+      <div
+        className="absolute"
+        style={{ left: LAPTOP.left, top: LAPTOP.top, width: LAPTOP.width, height: LAPTOP.depth, transform: `translateZ(${desk}px)`, transformStyle: "preserve-3d" }}
+      >
+        <Box depth={LAPTOP.thick} dim={dim} tint>
+          <div className="absolute inset-x-2 top-1.5 flex flex-col gap-[3px]">
+            {[0, 1, 2].map((r) => (
+              <span key={r} className="h-[5px] rounded-[1px] border border-ink/50 bg-paper" />
+            ))}
+          </div>
+          <span className="absolute bottom-1 left-1/2 h-2.5 w-7 -translate-x-1/2 rounded-[2px] border border-ink/50" />
+        </Box>
+        {/* The lid, standing on the back edge: a dark shell behind, the screen in front. */}
+        <div
+          className="absolute left-0 w-full"
+          style={{
+            top: -LAPTOP.lid,
+            height: LAPTOP.lid,
+            transformOrigin: "50% 100%",
+            transform: `translateZ(${LAPTOP.thick}px) rotateX(${LAPTOP.lean}deg)`,
+            transformStyle: "preserve-3d",
+          }}
+        >
+          <div className={`absolute inset-0 rounded-[3px] transition-colors duration-300 ${dim ? "bg-tray" : "bg-slab"}`} style={{ transform: "translateZ(-3px)" }} />
+          <div className={`absolute inset-0 overflow-hidden rounded-[3px] border-[1.5px] bg-tray transition-colors duration-300 ${dim ? "border-ink/25" : "border-ink"}`}>
+            <ScreenArt typed={typed} locked={locked} received={received} />
+            <Veil dim={dim} />
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// DNS: a card-index cabinet. The open page on top is the list of names; the drawers hold the rest.
+function Dns({ dim, active, lens, found }: { dim: boolean; active: boolean; lens: Lens; found: boolean }) {
   const row = lens === "code" ? ["visualcon.dev", "203.0.113.7"] : ["VisualCon", "12 Plan St."];
   return (
-    <div className="absolute inset-0 flex flex-col gap-1 p-2 font-mono text-[7px] leading-tight">
-      <span className="text-[8px] font-bold uppercase tracking-widest">{lens === "code" ? "names → numbers" : "names → streets"}</span>
-      <span className="flex justify-between rounded-sm px-1 text-ink-muted">
-        <span>{lens === "code" ? "example.com" : "Bakery"}</span>
-        <span>{lens === "code" ? "198.51.100.4" : "3 Bun Rd."}</span>
-      </span>
-      <span className={`flex justify-between rounded-sm px-1 transition-colors duration-300 ${found ? "bg-warning/30 font-bold" : "text-ink-muted"}`}>
-        <span>{row[0]}</span>
-        <span>{row[1]}</span>
-      </span>
-    </div>
+    <Box
+      depth={TRIP_STATIONS.dns.tall}
+      dim={dim}
+      active={active}
+      front={
+        <div className="absolute inset-0 flex gap-1 p-1">
+          {["A–H", "I–Q", "R–Z"].map((range) => (
+            <span key={range} className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-[2px] border border-paper/60">
+              <span className="font-mono text-[6px] leading-none text-paper">{range}</span>
+              <span className="h-[3px] w-4 rounded-full bg-paper/70" />
+            </span>
+          ))}
+        </div>
+      }
+      side={<Slots count={3} />}
+    >
+      <div className="absolute inset-0 flex flex-col gap-1 p-2 font-mono text-[7px] leading-tight">
+        <span className="text-[8px] font-bold uppercase tracking-widest">{lens === "code" ? "names → numbers" : "names → streets"}</span>
+        <span className="flex justify-between rounded-sm px-1 text-ink-muted">
+          <span>{lens === "code" ? "example.com" : "Bakery"}</span>
+          <span>{lens === "code" ? "198.51.100.4" : "3 Bun Rd."}</span>
+        </span>
+        <span className={`flex justify-between rounded-sm px-1 transition-colors duration-300 ${found ? "bg-warning/30 font-bold" : "text-ink-muted"}`}>
+          <span>{row[0]}</span>
+          <span>{row[1]}</span>
+        </span>
+      </div>
+    </Box>
   );
 }
 
-function ServerArt({ lens, busy }: { lens: Lens; busy: boolean }) {
+// The server: a rack tower. Three units on the front, each with vents and status lights that go green
+// while it's answering.
+export function Server({ dim, active, lens, busy }: { dim: boolean; active: boolean; lens: Lens; busy: boolean }) {
   return (
-    <div className="absolute inset-0 flex flex-col justify-between p-2 font-mono leading-tight">
-      <span className="text-[8px] font-bold">{lens === "code" ? "visualcon.dev" : "VisualCon"}</span>
-      <span className="text-[7px] text-ink-muted">{lens === "code" ? "203.0.113.7" : "12 Plan St."}</span>
-      <Leds busy={busy} />
+    <Box
+      depth={TRIP_STATIONS.server.tall}
+      dim={dim}
+      active={active}
+      front={
+        <div className="absolute inset-0 flex flex-col">
+          {[0, 1, 2].map((unit) => (
+            <div key={unit} className="flex flex-1 items-center gap-1.5 border-b border-paper/40 px-2 last:border-b-0">
+              <span className="flex flex-1 flex-col gap-[2px]">
+                <span className="h-px bg-paper/60" />
+                <span className="h-px bg-paper/60" />
+                <span className="h-px bg-paper/60" />
+              </span>
+              <Leds busy={busy} dark />
+            </div>
+          ))}
+        </div>
+      }
+      side={<Slots count={6} />}
+    >
+      <div className="absolute inset-0 flex flex-col justify-between p-2 font-mono leading-tight">
+        <span className="text-[8px] font-bold">{lens === "code" ? "visualcon.dev" : "VisualCon"}</span>
+        <span className="text-[7px] text-ink-muted">{lens === "code" ? "203.0.113.7" : "12 Plan St."}</span>
+        <Leds busy={busy} />
+      </div>
+    </Box>
+  );
+}
+
+// Vent slots on a box's side wall. That wall's x axis runs up it, so the slots are stacked along x.
+export function Slots({ count }: { count: number }) {
+  return (
+    <div className="absolute inset-x-1 inset-y-3 flex justify-evenly">
+      {Array.from({ length: count }, (_, k) => (
+        <span key={k} className="h-full w-px bg-ink/50" />
+      ))}
     </div>
   );
 }
 
-function Leds({ busy }: { busy: boolean }) {
+export function Leds({ busy, dark = false }: { busy: boolean; dark?: boolean }) {
   return (
     <span className="flex gap-1">
       {[0, 1, 2].map((k) => (
-        <span key={k} className={`size-1.5 rounded-full transition-colors duration-300 ${busy ? "bg-terminal" : "bg-ink/25"}`} />
+        <span key={k} className={`size-1.5 rounded-full transition-colors duration-300 ${busy ? "bg-terminal" : dark ? "bg-paper/40" : "bg-ink/25"}`} />
       ))}
     </span>
   );
@@ -124,56 +224,73 @@ function Padlock({ size = 12 }: { size?: number }) {
 
 // ---- Parts --------------------------------------------------------------------------------------------
 
-// A plate, or a disc for a router: the same face-plus-underside build as a Slab, but round.
-function RoundSlab({ dim, active, children }: { dim: boolean; active: boolean; children: React.ReactNode }) {
+// A router: a short cylinder, built from stacked discs, with a blue band round it and an antenna at the back.
+const ROUTER_RINGS = [0, 3, 6, 9];
+const ANTENNA = 20;
+
+export function Router({ dim, active }: { dim: boolean; active: boolean }) {
+  const tall = TRIP_STATIONS.r1.tall;
   return (
     <>
-      <div className={`absolute inset-0 rounded-full transition-colors duration-300 ${dim ? "bg-tray" : "bg-slab"}`} style={{ transform: `translateZ(${-SLAB_DEPTH}px)` }} />
+      {ROUTER_RINGS.map((z) => (
+        <div
+          key={z}
+          className={`absolute inset-0 rounded-full transition-colors duration-300 ${dim ? "bg-tray" : z === 6 ? "bg-cobalt-bright" : "bg-slab"}`}
+          style={{ transform: `translateZ(${z}px)` }}
+        />
+      ))}
       <div
         className={`absolute inset-0 overflow-hidden rounded-full border-[1.5px] bg-paper transition-colors duration-300 ${
           active ? "border-cobalt-bright outline-2 outline-cobalt-bright" : dim ? "border-ink/25" : "border-ink"
         }`}
+        style={{ transform: `translateZ(${tall}px)` }}
       >
-        {children}
-        <div className={`pointer-events-none absolute inset-0 bg-paper transition-opacity duration-300 ${dim ? "opacity-75" : "opacity-0"}`} />
+        <RouterArt />
+        <Veil dim={dim} />
+      </div>
+      {/* The antenna: a thin plane standing on the top, facing the camera. */}
+      <div
+        className="absolute left-1/2 top-1.5 -ml-[1.5px] w-[3px] origin-top"
+        style={{ height: ANTENNA, transform: `translateZ(${tall + ANTENNA}px) rotateX(-90deg)` }}
+      >
+        <span className={`absolute inset-x-0 bottom-0 top-1 mx-auto w-[1.5px] transition-colors duration-300 ${dim ? "bg-ink/25" : "bg-ink"}`} />
+        <span className={`absolute -left-[1.5px] top-0 size-1.5 rounded-full transition-colors duration-300 ${dim ? "bg-ink/25" : "bg-signal"}`} />
       </div>
     </>
   );
 }
 
-function Station({ s, lit, spotlit, children }: { s: TripStation; lit: boolean; spotlit: boolean; children: React.ReactNode }) {
-  const active = lit && spotlit;
-  const dim = !lit;
-  if (s.round) {
-    return (
-      <div className="absolute" style={{ ...placed(s), transformStyle: "preserve-3d" }}>
-        <RoundSlab active={active} dim={dim}>
-          {children}
-        </RoundSlab>
-      </div>
-    );
-  }
-  const floors = s.floors ?? 1;
+function Station({ s, children }: { s: TripStation; children: React.ReactNode }) {
   return (
     <div className="absolute" style={{ ...placed(s), transformStyle: "preserve-3d" }}>
-      {Array.from({ length: floors }, (_, k) => (
-        <div key={k} className="absolute inset-0" style={{ transform: `translateZ(${k * SERVER_FLOOR_RISE}px)`, transformStyle: "preserve-3d" }}>
-          <Slab active={active && k === floors - 1} dim={dim}>
-            {k === floors - 1 ? children : <span className="absolute bottom-2 left-2"><Leds busy={false} /></span>}
-          </Slab>
-        </div>
-      ))}
+      {children}
     </div>
   );
 }
 
+// Each part's shadow on the tray, cast a little to the right: the light comes from the left.
+export type Footprint = Pick<TripStation, "x" | "y" | "width" | "height" | "tall" | "round">;
+const MAP_PARTS: Footprint[] = TRIP_STATION_IDS.map((id) => TRIP_STATIONS[id]);
+
+export function Shadows({ parts = MAP_PARTS }: { parts?: Footprint[] }) {
+  return parts.map((s, i) => {
+    return (
+      <div
+        key={i}
+        className={`absolute bg-black/20 ${s.round ? "rounded-full" : "rounded-[3px]"}`}
+        style={{ ...placed(s), transform: `translate(${4 + s.tall / 6}px, ${6 + s.tall / 4}px)` }}
+      />
+    );
+  });
+}
+
 // The wires painted on the tray. The road through the routers lights up, end to end, once the line is open.
-function Wires({ open }: { open: boolean }) {
+export function Wires({ open, dns = true }: { open: boolean; dns?: boolean }) {
   const { width: w, height: h } = TRIP_FLOOR;
   const pts = (ids: TripStationId[]) => ids.map((id) => `${TRIP_STATIONS[id].x},${TRIP_STATIONS[id].y}`).join(" ");
   return (
     <svg viewBox={`${-w / 2} ${-h / 2} ${w} ${h}`} className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
-      <polyline points={pts(DNS_WIRE)} fill="none" className="stroke-ink-muted" strokeWidth="1.5" strokeDasharray="4 3" />
+      {dns && <polyline points={pts(DNS_WIRE)} fill="none" className="stroke-ink-muted" strokeWidth="1.5" strokeDasharray="4 3" />}
       <polyline points={pts(ROAD)} fill="none" className="stroke-ink/35" strokeWidth="3" strokeLinejoin="round" />
       <m.polyline
         points={pts(ROAD)}
@@ -189,26 +306,28 @@ function Wires({ open }: { open: boolean }) {
   );
 }
 
-// A part's name on a leader line from one of its corners. The server's sits on its top plate.
-function Callout({ label, lens, turn, dim }: { label: (typeof TRIP_LABELS)[number]; lens: Lens; turn: MotionValue<number>; dim: boolean }) {
-  const s = TRIP_STATIONS[label.at];
-  const at = cornerOf(s, label.corner);
-  const pos = useProjected(turn, at.x, at.y, topOf(label.at));
-  const left = label.side === "left";
+// A name on a leader line, pinned to a point on the model and reading away from it.
+export function Pin({ x, y, z, side, text, turn, dim = false }: { x: number; y: number; z: number; side: "left" | "right"; text: string; turn: MotionValue<number>; dim?: boolean }) {
+  const pos = useProjected(turn, x, y, z);
+  const left = side === "left";
   return (
     <m.div className="pointer-events-none absolute left-0 top-0" style={pos}>
       <div className={`flex -translate-y-1/2 items-center transition-opacity duration-300 ${left ? "-translate-x-full flex-row-reverse" : ""} ${dim ? "opacity-40" : ""}`}>
         <span className="block h-[1.5px] w-7 bg-ink" />
-        <span className="whitespace-nowrap rounded-full border-[1.5px] border-ink bg-paper px-2 py-0.5 font-mono text-[10px] uppercase">
-          {label.name[lens]}
-        </span>
+        <span className="whitespace-nowrap rounded-full border-[1.5px] border-ink bg-paper px-2 py-0.5 font-mono text-[10px] uppercase">{text}</span>
       </div>
     </m.div>
   );
 }
 
+// A part's name, from one of its corners. The server's sits on its top.
+export function Callout({ label, lens, turn, dim }: { label: (typeof TRIP_LABELS)[number]; lens: Lens; turn: MotionValue<number>; dim: boolean }) {
+  const at = cornerOf(TRIP_STATIONS[label.at], label.corner);
+  return <Pin x={at.x} y={at.y} z={topOf(label.at)} side={label.side} text={label.name[lens]} turn={turn} dim={dim} />;
+}
+
 // The lock on the open line, floating over the middle router.
-function LineLock({ turn }: { turn: MotionValue<number> }) {
+export function LineLock({ turn, delay = 0.7 }: { turn: MotionValue<number>; delay?: number }) {
   const r = TRIP_STATIONS.r2;
   const pos = useProjected(turn, r.x, r.y, 46);
   return (
@@ -218,7 +337,7 @@ function LineLock({ turn }: { turn: MotionValue<number> }) {
         initial={{ scale: 0, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0, opacity: 0 }}
-        transition={{ delay: 0.7, type: "spring", bounce: 0.4, duration: 0.5 }}
+        transition={{ delay, type: "spring", bounce: 0.4, duration: 0.5 }}
       >
         <Padlock size={11} />
       </m.span>
@@ -238,12 +357,12 @@ export function CourierCube() {
   );
 }
 
-// The courier walks this move's path as `progress` runs 0 → 1. Keyed by move, so each move gets its own path.
+// The courier walks its stops as `progress` runs 0 → 1. Keyed by move, so each move gets its own path.
 // Its shadow stays on the ground while it hops; what it carries rides on its head; it speaks on arrival.
-function Courier({
-  path, progress, turn, cargo, says, arriveIn,
+export function Courier({
+  stops, progress, turn, cargo, says, arriveIn,
 }: {
-  path: TripStationId[];
+  stops: Stop[];
   progress: MotionValue<number>;
   turn: MotionValue<number>;
   cargo?: string;
@@ -251,7 +370,7 @@ function Courier({
   arriveIn: number;
 }) {
   const at = (t: number, a: number, ground: boolean) => {
-    const p = alongPath(path, t);
+    const p = alongStops(stops, t);
     return project(p.x, p.y, ground ? p.ground : p.z + 1, a);
   };
   const x = useTransform([progress, turn], ([t, a]: number[]) => at(t, a, false).x);
@@ -347,21 +466,26 @@ export function TripStage({ move, walkIn = false }: { move: TripMoveId; walkIn?:
               rotateZ,
             }}
           >
-            <div className="absolute" style={{ inset: TRAY.inset, transform: `translateZ(${TRAY.z}px)`, transformStyle: "preserve-3d" }}>
-              <Slab tint />
-              <div className="absolute" style={{ inset: -TRAY.inset }}>
-                <Wires open={open} />
-              </div>
+            <div className="absolute" style={{ inset: TRAY.inset, transform: `translateZ(${-TRAY.depth}px)`, transformStyle: "preserve-3d" }}>
+              <Box depth={TRAY.depth} tint rounded="rounded-md" front={<span className="absolute inset-x-6 top-1/2 h-px bg-paper/40" />}>
+                <Screws />
+                <div className="absolute" style={{ inset: -TRAY.inset - 1.5 }}>
+                  <Shadows />
+                  <Wires open={open} />
+                </div>
+              </Box>
             </div>
 
             {TRIP_STATION_IDS.map((id) => {
               const s = TRIP_STATIONS[id];
+              const dim = !lit(id);
+              const active = !dim && spotlit;
               return (
-                <Station key={id} s={s} lit={lit(id)} spotlit={spotlit}>
-                  {id === "computer" && <ComputerArt typed={hasHappened(move, "type")} locked={open} received={move === "check"} />}
-                  {id === "dns" && <DnsArt lens={lens} found={hasHappened(move, "dns")} />}
-                  {id === "server" && <ServerArt lens={lens} busy={move === "request" || move === "response"} />}
-                  {s.round && <RouterArt />}
+                <Station key={id} s={s}>
+                  {id === "computer" && <Computer dim={dim} active={active} typed={hasHappened(move, "type")} locked={open} received={move === "check"} />}
+                  {id === "dns" && <Dns dim={dim} active={active} lens={lens} found={hasHappened(move, "dns")} />}
+                  {id === "server" && <Server dim={dim} active={active} lens={lens} busy={move === "request" || move === "response"} />}
+                  {s.round && <Router dim={dim} active={active} />}
                 </Station>
               );
             })}
@@ -373,7 +497,7 @@ export function TripStage({ move, walkIn = false }: { move: TripMoveId; walkIn?:
           <AnimatePresence>{open && <LineLock key="lock" turn={turn} />}</AnimatePresence>
           <Courier
             key={move}
-            path={here.path}
+            stops={here.path.map(stopOf)}
             progress={progress}
             turn={turn}
             cargo={here.cargo?.[lens]}
@@ -394,6 +518,9 @@ const AT_THE_LAPTOP: TripMoveId[] = ["what", "type"];
 export function TripBench() {
   const move = trip.steps[useBench((s) => s.buildStep)].move;
   const atLaptop = AT_THE_LAPTOP.includes(move);
+  // Deep view opens the step up, on the steps that have one.
+  const deepOn = useBench((s) => s.deep);
+  const deep = !deepOn ? null : move === "dns" ? "dns" : move === "connect" ? "connect" : null;
   // Did we just come from the laptop? Then the courier walks out onto the map.
   const [last, setLast] = useState(move);
   const [fromLaptop, setFromLaptop] = useState(false);
@@ -410,13 +537,13 @@ export function TripBench() {
       <div className="w-full">
         <AnimatePresence mode="wait" initial={false}>
           <m.div
-            key={atLaptop ? "laptop" : "map"}
+            key={atLaptop ? "laptop" : deep ? `deep-${deep}` : "map"}
             initial={{ opacity: 0, scale: atLaptop ? 0.96 : 1.08 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: atLaptop ? 0.8 : 1.04 }}
             transition={{ duration: 0.35, ease: "easeInOut" }}
           >
-            {atLaptop ? <LaptopScene key={move} move={move} /> : <TripStage move={move} walkIn={fromLaptop} />}
+            {atLaptop ? <LaptopScene key={move} move={move} /> : deep === "dns" ? <DnsDeepScene /> : deep === "connect" ? <ConnectDeepScene /> : <TripStage move={move} walkIn={fromLaptop} />}
           </m.div>
         </AnimatePresence>
       </div>

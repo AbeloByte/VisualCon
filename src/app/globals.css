@@ -58,6 +58,7 @@
   --color-ink-muted: var(--ink-muted);
   --color-slab: var(--slab);
   --color-tray: var(--tray);
+  --color-wall: color-mix(in srgb, var(--ink) 22%, var(--paper)); /* a box's lit side wall */
   --color-cobalt: var(--cobalt);
   --color-cobalt-bright: var(--cobalt-bright);
   --color-signal: var(--signal);

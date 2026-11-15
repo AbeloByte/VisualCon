@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alongPath, BUILD_MS, clockAt, hasHappened, TRIP_MS, MOVE_IDS, topOf, TRIP_MOVES, TRIP_STATIONS, visit } from "./trip";
+import { alongPath, BUILD_MS, clockAt, hasHappened, TRIP_MS, MOVE_IDS, standOf, topOf, TRIP_MOVES, TRIP_STATIONS, visit } from "./trip";
 
 describe("the trip", () => {
   it("chains: every walk starts where the move before it ended", () => {
@@ -16,7 +16,7 @@ describe("the trip", () => {
 
   it("walks a path end to end, hopping between stops", () => {
     const path = TRIP_MOVES.request.path;
-    expect(alongPath(path, 0)).toMatchObject({ x: TRIP_STATIONS.computer.x, y: TRIP_STATIONS.computer.y, z: 0 });
+    expect(alongPath(path, 0)).toMatchObject({ ...standOf("computer"), z: topOf("computer") });
     const end = alongPath(path, 1);
     expect(end.x).toBe(TRIP_STATIONS.server.x);
     expect(end.z).toBeCloseTo(topOf("server"));

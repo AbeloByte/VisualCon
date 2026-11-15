@@ -1,4 +1,5 @@
 import type { BuildStep, Figure, Lensed } from "@/content/types";
+import { tripDeeper } from "./deeper";
 import type { TripMoveId } from "./trip";
 
 // Fig. 00: how a page reaches you, before the browser builds it (that's Fig. 01). Each step is one move
@@ -67,5 +68,12 @@ export const trip: Figure<TripStep> = {
   tryIt: {
     title: "Try an address",
     code: "visualcon.dev/fig/browser",
+  },
+  deeper: tripDeeper,
+  deepView: {
+    only: true,
+    steps: ["dns", "connect"],
+    hint: "Open this step up: see what really happens inside it",
+    elsewhere: "No deep view for this step yet. Try it on Ask DNS or Connect.",
   },
 };

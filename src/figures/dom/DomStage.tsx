@@ -11,8 +11,10 @@ import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
 import { domTree } from "./content";
 import { describeNode } from "./describe";
+import { DeepPanel, TokenTape, useParseWalk } from "./DomDeep";
 import { useShoppingList } from "./listStore";
 import { NodeCard } from "./NodeCard";
+import { parseLine, parseTrace } from "./parseTrace";
 import { sceneTree, type DomScene } from "./scene";
 import { buildPage, layoutTree, MAX_ITEMS, QUERY, tokenize, treeStats, type PlacedNode, type Token } from "./tree";
 
@@ -81,7 +83,13 @@ function placeNodes(scene: DomScene, current: PlacedNode[], appended: PlacedNode
 export function DomStage() {
   const lens = useLens();
   const exploded = useBench((s) => s.exploded);
-  const scene = domTree.steps[useBench((s) => s.buildStep)].scene;
+  const step = domTree.steps[useBench((s) => s.buildStep)];
+  const deep = useBench((s) => s.deep) && !!domTree.deepView?.steps.includes(step.id);
+  // Deep view rebuilds the tree from the markup as written: no query, and nothing JavaScript added.
+  const scene = useMemo<DomScene>(
+    () => (deep ? { ...step.scene, sheet: "none", elements: "tree", texts: true, query: false, appended: false } : step.scene),
+    [deep, step],
+  );
   const selectedId = useBench((s) => s.activeLayerId);
   const select = useBench((s) => s.setActiveLayer);
   const toggleExploded = useBench((s) => s.toggleExploded);
@@ -97,8 +105,18 @@ export function DomStage() {
   const { loaded, tree, unclosed, matched } = useMemo(() => sceneTree(scene, list), [scene, list]);
   const current = useMemo(() => layoutTree(tree), [tree]);
   const everyNode = useMemo(() => layoutTree(buildPage(list, { append: true })), [list]);
-  const spots = placeNodes(scene, current, everyNode);
   const tokens = useMemo(() => tokenize(loaded, unclosed), [loaded, unclosed]);
+
+  // Deep view: the parser's walk through the tokens. A node exists once its token has been read, and the
+  // elements still on the stack are the ones still open.
+  const trace = useMemo(() => parseTrace(loaded, unclosed), [loaded, unclosed]);
+  const walk = useParseWalk(trace.length, deep, `${deep}|${step.id}|${tokens.map((t) => t.value).join("")}`);
+  const made = deep ? new Set(trace.slice(0, walk.at).map((s) => s.nodeId)) : null;
+  const open = deep && walk.at > 0 ? trace[walk.at - 1].stack : [];
+  const labelOf = (id: string) => current.find((n) => n.id === id)?.label ?? id;
+
+  const everySpot = placeNodes(scene, current, everyNode);
+  const spots = made ? new Map([...everySpot].map(([id, spot]) => [id, { ...spot, visible: spot.visible && made.has(id) }])) : everySpot;
 
   const screenOf = (id: string, z = 0) => {
     const s = spots.get(id)!;
@@ -139,7 +157,9 @@ export function DomStage() {
           )}
         </AnimatePresence>
 
-        <div className="relative mx-auto w-full max-w-[600px] touch-pan-y" {...turntable}>
+        <div className="mx-auto flex w-full max-w-[600px] flex-col gap-3">
+        {deep && <TokenTape tokens={tokens} walk={walk} />}
+        <div className="relative w-full touch-pan-y" {...turntable}>
           {/* Empty bench space puts an inspected node back, otherwise spreads or stacks the floors. */}
           <BenchSwitch
             model="DOM tree"
@@ -153,7 +173,7 @@ export function DomStage() {
             viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
             className="pointer-events-none relative h-auto w-full overflow-visible" // only the nodes take clicks
             role="group"
-            aria-label={`DOM tree: ${current.length} nodes on ${LEVELS} levels`}
+            aria-label={deep ? `DOM tree being built: ${current.filter((n) => made?.has(n.id)).length} of ${current.length} nodes` : `DOM tree: ${current.length} nodes on ${LEVELS} levels`}
           >
             <m.g initial={false} animate={{ y: exploded ? 0 : RECENTRE }} transition={stageSpring}>
               {Array.from({ length: LEVELS }, (_, depth) => (
@@ -219,17 +239,22 @@ export function DomStage() {
                         selector={scene.attributes ? selectorOf(node.attrs) : ""}
                         selected={isSelected}
                         matched={isMatch}
+                        open={open.includes(node.id)}
                         turn={turn}
                       />
                     ) : (
                       <TextChip label={node.label} selected={isSelected} turn={turn} />
                     )}
-                    {unclosed.includes(node.id) && scene.elements === "tree" && spot.visible && <RepairBadge lens={lens} />}
+                    {unclosed.includes(node.id) && scene.elements === "tree" && spot.visible && !open.includes(node.id) && <RepairBadge lens={lens} />}
                   </m.g>
                 );
               })}
             </m.g>
           </svg>
+        </div>
+        {deep && (
+          <DeepPanel walk={walk} stack={open.map(labelOf)} line={parseLine(walk.at > 0 ? trace[walk.at - 1] : null, labelOf, lens)} lens={lens} />
+        )}
         </div>
       </div>
     </MotionConfig>
@@ -333,13 +358,14 @@ function selectorOf(attrs: PlacedNode["attrs"]) {
   return `${attrs.id ? `#${attrs.id}` : ""}${classes}`;
 }
 
-type ElementBlockProps = { label: string; selector: string; selected: boolean; matched: boolean; turn: number };
+// `open`: deep view only. The element is still on the parser's stack, so more can go inside it.
+type ElementBlockProps = { label: string; selector: string; selected: boolean; matched: boolean; open?: boolean; turn: number };
 
-function ElementBlock({ label, selector, selected, matched, turn }: ElementBlockProps) {
+function ElementBlock({ label, selector, selected, matched, open = false, turn }: ElementBlockProps) {
   const { half: b, height: h } = BLOCK;
   const at = (du: number, dv: number, z: number) => project(du, dv, z, turn);
   const face = { stroke: "var(--ink)", strokeWidth: 1.25, strokeLinejoin: "round" as const };
-  const lid = selected
+  const lid = selected || open
     ? { ...face, stroke: "var(--cobalt-bright)", strokeWidth: 2.5 }
     : matched
       ? { ...face, stroke: "var(--terminal)", strokeWidth: 2.5 }

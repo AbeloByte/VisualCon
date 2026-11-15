@@ -1,4 +1,5 @@
 import type { BuildStep, Figure, Lensed } from "@/content/types";
+import { browserDeeper } from "./deeper";
 
 export const TOTAL_LAYERS = 5;
 
@@ -87,4 +88,5 @@ export const browserChassis: Figure<BrowserStep> = {
 <p style="color: royalblue">  <!-- CSSOM rule -->
   Painted in one frame.</p>`,
   },
+  deeper: browserDeeper,
 };

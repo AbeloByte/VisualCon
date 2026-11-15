@@ -90,4 +90,9 @@ export const domTree: Figure<DomStep> = {
   <li class="done">Bread</li>
 </ul>`,
   },
+  deepView: {
+    steps: ["nodes", "link", "text", "forget"],
+    hint: "Watch the parser build the tree one token at a time, with its stack",
+    elsewhere: "Deep view shows the parser at work. Try it on Make nodes, Link parents, Add text nodes or Forget a tag.",
+  },
 };

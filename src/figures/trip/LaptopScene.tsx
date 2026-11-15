@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { m, MotionConfig, useReducedMotion, useTransform } from "motion/react";
-import { ISO_TILT, project, SLAB_DEPTH } from "@/components/stage/iso";
-import { Slab } from "@/components/stage/Slab";
+import { Box } from "@/components/stage/Box";
+import { ISO_TILT, project } from "@/components/stage/iso";
 import { useElementWidth } from "@/components/stage/useElementWidth";
 import { useTurntable } from "@/components/stage/useTurntable";
 import { useLens } from "@/store/settings";
@@ -14,7 +14,7 @@ import { CourierCube, EXTENT, MAX_SCALE, tripFrameHeight } from "./TripStage";
 // itself in, Enter goes down, and the page starts loading. Then the stage pulls back to the map.
 // Drawn like the other stages: real CSS 3D on the isometric camera, so the screen's text stays crisp.
 
-const BASE = { width: 300, height: 200 }; // the keyboard half, flat on the desk
+const BASE = { width: 300, height: 200, thick: 9 }; // the keyboard half, flat on the desk
 const SCREEN = { height: 190, lean: -76 }; // the lid stands on the base's back edge, leaning back a little
 const DOWN = 60; // the laptop sits a little low, so the lid has room above it
 const ADDRESS = "visualcon.dev";
@@ -144,10 +144,24 @@ export function LaptopScene({ move }: { move: TripMoveId }) {
               rotateZ,
             }}
           >
-            {/* The keyboard half. */}
-            <Slab tint>
+            {/* Its shadow on the desk, cast a little to the right. */}
+            <div className="absolute inset-0 rounded-md bg-black/15" style={{ transform: "translate(12px, 16px)" }} />
+            {/* The keyboard half: a solid slab, with the lid's notch on the front and two ports on the side. */}
+            <Box
+              depth={BASE.thick}
+              tint
+              rounded="rounded-md"
+              front={<span className="absolute left-1/2 top-0 h-[3px] w-14 -translate-x-1/2 rounded-b-sm bg-paper/50" />}
+              side={
+                <>
+                  <span className="absolute left-[2px] top-6 h-4 w-[3px] rounded-[1px] bg-ink/60" />
+                  <span className="absolute left-[2px] top-12 h-4 w-[3px] rounded-[1px] bg-ink/60" />
+                  <span className="absolute left-[2px] top-[72px] size-[3px] rounded-full bg-ink/60" />
+                </>
+              }
+            >
               <Keyboard enterDown={entered} />
-            </Slab>
+            </Box>
             {/* The lid, standing on the back edge. Its back is the dark shell; its front is the screen. */}
             <div
               className="absolute left-0"
@@ -156,12 +170,14 @@ export function LaptopScene({ move }: { move: TripMoveId }) {
                 width: BASE.width,
                 height: SCREEN.height,
                 transformOrigin: "50% 100%",
-                transform: `rotateX(${SCREEN.lean}deg)`,
+                transform: `translateZ(${BASE.thick}px) rotateX(${SCREEN.lean}deg)`,
                 transformStyle: "preserve-3d",
               }}
             >
-              <div className="absolute inset-0 rounded-md bg-slab" style={{ transform: `translateZ(${-SLAB_DEPTH}px)` }} />
+              <div className="absolute inset-0 rounded-md bg-slab" style={{ transform: "translateZ(-5px)" }} />
               <div className="absolute inset-0 overflow-hidden rounded-md border-[1.5px] border-ink bg-tray">
+                {/* The camera in the bezel. */}
+                <span className="absolute left-1/2 top-1 size-1 -translate-x-1/2 rounded-full bg-ink/50" />
                 <Browser typed={typed} typing={typing} entered={entered} />
               </div>
             </div>

@@ -47,7 +47,7 @@ export function Workbench({ figureModule }: { figureModule: FigureModule }) {
             {guided ? (
               <StoryPanel steps={figure.steps as StoryStep[]} />
             ) : (
-              <ActionRail steps={figure.steps} onScreenCaption={figure.onScreenCaption} />
+              <ActionRail steps={figure.steps} onScreenCaption={figure.onScreenCaption} deeper={figure.deeper} deepView={figure.deepView} />
             )}
           </div>
 

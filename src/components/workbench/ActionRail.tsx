@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AnimatePresence, m } from "motion/react";
-import type { BuildStep, Lensed } from "@/content/types";
+import type { BuildStep, DeepNote, Figure, Lensed } from "@/content/types";
 import { pill } from "@/components/ui/pill";
 import { StepNumber } from "@/components/ui/StepNumber";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -10,13 +10,13 @@ import { canShowOnScreen } from "@/store/bench";
 import { useBench } from "@/store/BenchProvider";
 import { useLens } from "@/store/settings";
 
-type ActionRailProps = { steps: BuildStep[]; onScreenCaption?: Lensed };
+type ActionRailProps = { steps: BuildStep[]; onScreenCaption?: Lensed; deeper?: DeepNote[]; deepView?: Figure["deepView"] };
 
 // The figure's controls, laid out so they explain themselves: the numbered steps under a label that says
 // they're clickable and in order, then the caption with Back / Next, then the view switches on a row of
 // their own (they change how you look, not what's built). Until the reader's first click, the next step
 // pulses gently to show where to start.
-export function ActionRail({ steps, onScreenCaption }: ActionRailProps) {
+export function ActionRail({ steps, onScreenCaption, deeper, deepView }: ActionRailProps) {
   const [touched, setTouched] = useState(false);
   const touch = () => setTouched(true);
   return (
@@ -29,9 +29,12 @@ export function ActionRail({ steps, onScreenCaption }: ActionRailProps) {
           <StepButtons steps={steps} nudge={!touched} onStep={touch} />
         </ol>
       </div>
-      <Caption steps={steps} onScreenCaption={onScreenCaption} onStep={touch} />
+      <Caption steps={steps} onScreenCaption={onScreenCaption} deeper={deeper} onStep={touch} />
       <ViewRow>
-        <ViewToggles showOnScreenToggle={!!onScreenCaption} />
+        <ViewToggles
+          showOnScreenToggle={!!onScreenCaption}
+          deep={deepView && { ...deepView, at: deepView.steps.map((id) => steps.findIndex((s) => s.id === id)) }}
+        />
       </ViewRow>
     </div>
   );
@@ -87,23 +90,47 @@ function Tick({ on }: { on: boolean }) {
   );
 }
 
-export function ViewToggles({ showOnScreenToggle }: { showOnScreenToggle: boolean }) {
+type DeepSwitch = { at: number[]; hint: string; elsewhere: string; only?: boolean }; // `at`: the steps that have a deep view
+
+export function ViewToggles({ showOnScreenToggle, deep }: { showOnScreenToggle: boolean; deep?: DeepSwitch }) {
   const exploded = useBench((s) => s.exploded);
   const toggleExploded = useBench((s) => s.toggleExploded);
   const onScreen = useBench((s) => s.onScreen);
   const toggleOnScreen = useBench((s) => s.toggleOnScreen);
   const canShow = useBench(canShowOnScreen);
+  const deepOn = useBench((s) => s.deep);
+  const toggleDeep = useBench((s) => s.toggleDeep);
+  const canDeep = useBench((s) => !!deep?.at.includes(s.buildStep));
 
   return (
     <>
-      <li>
-        <Tooltip content="Pull the layers apart to see what's inside">
-          <button type="button" aria-pressed={exploded} onClick={toggleExploded} className={pill(exploded ? "on" : "off", "inline-flex items-center")}>
-            <Tick on={exploded} />
-            Exploded view
-          </button>
-        </Tooltip>
-      </li>
+      {!deep?.only && (
+        <li>
+          <Tooltip content="Pull the layers apart to see what's inside">
+            <button type="button" aria-pressed={exploded} onClick={toggleExploded} className={pill(exploded ? "on" : "off", "inline-flex items-center")}>
+              <Tick on={exploded} />
+              Exploded view
+            </button>
+          </Tooltip>
+        </li>
+      )}
+      {deep && (
+        <li>
+          {/* Stays hoverable and focusable when there's nothing to open, so the tooltip can say where there is. */}
+          <Tooltip content={canDeep ? deep.hint : deep.elsewhere}>
+            <button
+              type="button"
+              aria-pressed={deepOn && canDeep}
+              aria-disabled={!canDeep}
+              onClick={canDeep ? toggleDeep : undefined}
+              className={pill(!canDeep ? "disabled" : deepOn ? "on" : "off", "inline-flex items-center")}
+            >
+              <Tick on={deepOn && canDeep} />
+              Deep view
+            </button>
+          </Tooltip>
+        </li>
+      )}
       {showOnScreenToggle && (
         <li>
           {/* Only a painted page has anything to show on a screen. aria-disabled (not disabled) keeps
@@ -128,7 +155,7 @@ export function ViewToggles({ showOnScreenToggle }: { showOnScreenToggle: boolea
 
 // Act → react → one-line cause, with Back / Next under it: the obvious way through, for anyone who
 // doesn't know the steps above are clickable. The last step hands over to "Your turn".
-function Caption({ steps, onScreenCaption, onStep }: ActionRailProps & { onStep: () => void }) {
+function Caption({ steps, onScreenCaption, deeper, onStep }: ActionRailProps & { onStep: () => void }) {
   const lens = useLens();
   const buildStep = useBench((s) => s.buildStep);
   const setBuildStep = useBench((s) => s.setBuildStep);
@@ -142,9 +169,20 @@ function Caption({ steps, onScreenCaption, onStep }: ActionRailProps & { onStep:
     onStep();
     setBuildStep(i);
   };
-  const toTryIt = () => {
+  const scrollTo = (el: HTMLElement | null, block: ScrollLogicalPosition) => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("try-it")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    el?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block });
+  };
+  const toTryIt = () => scrollTo(document.getElementById("try-it"), "center");
+  // This step's fine print, if the figure has any: the link opens that note and brings it into view.
+  const note = onScreen ? undefined : deeper?.find((n) => n.step === steps[buildStep].id);
+  const noteId = note && `deeper-${note.id}`;
+  const openNote = (e: React.MouseEvent) => {
+    const el = noteId ? document.getElementById(noteId) : null;
+    if (!el) return;
+    e.preventDefault();
+    el.setAttribute("open", ""); // it's a <details>: unfold it
+    scrollTo(el, "start");
   };
 
   return (
@@ -163,6 +201,11 @@ function Caption({ steps, onScreenCaption, onStep }: ActionRailProps & { onStep:
           </m.p>
         </AnimatePresence>
       </div>
+      {note && (
+        <a href={`#${noteId}`} onClick={openNote} className="mt-2 inline-block font-mono text-[11px] text-cobalt underline underline-offset-2 hover:text-cobalt-bright">
+          Go deeper: {note.title} ↓
+        </a>
+      )}
       <div className="mt-3 flex items-center gap-2">
         <span className="font-mono text-[10px] text-ink-muted">
           {buildStep + 1} / {steps.length}
